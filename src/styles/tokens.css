@@ -1,0 +1,19 @@
+:root {
+  color-scheme: dark;
+  --bg: #111315;
+  --surface: #181b1e;
+  --surface-raised: #212529;
+  --line: #2c3136;
+  --line-strong: #6b737c;
+  --text: #e8eaed;
+  --text-muted: #a3abb3;
+  --accent: #e2a33c;
+  --accent-hover: #edb556;
+  --on-accent: #17120a;
+  --warning: #e8b04f;
+  --danger: #f08a80;
+  --ok: #7fc79a;
+  --backdrop: rgb(0 0 0 / 60%);
+  --radius: 6px;
+  --font: Inter, 'Noto Sans', system-ui, sans-serif;
+}

@@ -1,0 +1,12 @@
+//! Regras do app. Não depende do Tauri.
+pub mod backup;
+pub mod config;
+pub mod discovery;
+pub mod error;
+pub mod glasshouse;
+pub mod luma;
+pub mod secrets;
+pub mod service;
+pub mod ssh;
+
+pub use error::{Error, Result};

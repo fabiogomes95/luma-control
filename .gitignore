@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+*.log
+.env*
+# Dados da TV nunca entram no Git
+*.pem
+id_*
+known_hosts
+history/
+backups/
+prints/
+config.local.json
