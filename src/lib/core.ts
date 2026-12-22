@@ -29,6 +29,9 @@ export type Gallery = { items: Wallpaper[]; photos: number; limit: number; missi
 export type Crop = { x: number; y: number; width: number };
 export type Source = { width: number; height: number; jpeg: string };
 export type Measured = { black: number; enlarged: boolean };
+export type OpenApp = { id: string; title: string };
+export type Closable = { apps: OpenApp[]; available_mb: number };
+export type Freed = { closed: number; remaining: number; before_mb: number; after_mb: number };
 export type CoreError = { code: string; message: string };
 
 export function asError(error: unknown): CoreError {
@@ -60,6 +63,8 @@ export const core = {
     invoke<void>('remove_backgrounds', { ids, acceptUntested }),
   setGreeting: (name: string, acceptUntested: boolean) =>
     invoke<void>('set_greeting', { name, acceptUntested }),
+  closableApps: () => invoke<Closable>('closable_apps'),
+  closeApps: (ids: string[]) => invoke<Freed>('close_apps', { ids }),
   undo: (id: number, force: boolean, acceptUntested: boolean) =>
     invoke<void>('undo', { id, force, acceptUntested }),
 };

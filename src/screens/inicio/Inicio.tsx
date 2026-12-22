@@ -7,6 +7,7 @@ import { asError, core, type HistoryEntry, type Status } from '../../lib/core';
 import { formatNumber } from '../../lib/format';
 import { useWriter } from '../../lib/useWriter';
 import { Historico } from './Historico';
+import { LiberarRam } from './LiberarRam';
 import { Saudacao } from './Saudacao';
 import { Tela } from './Tela';
 import { TokenDialog } from './TokenDialog';
@@ -112,6 +113,7 @@ export function Inicio({ status, refresh }: Props) {
               <p className="ram">{memory ? formatNumber(memory.available_mb) : <span className="muted">Sem leitura</span>}{memory && <small> MB</small>}</p>
               {memory && <><div className="meter"><i style={{ width: `${used}%` }} /></div><p className="muted">{used}% de {formatNumber(memory.total_mb)} MB em uso</p></>}
             </div>
+            <LiberarRam disabled={busy || ssh !== 'ready'} onDone={() => void refresh()} />
           </section>
           <section>
             <h2>Conexão</h2>

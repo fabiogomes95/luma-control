@@ -1,7 +1,7 @@
 //! Usa o `ssh` do sistema, que já conhece as chaves e os hosts do usuário.
 use serde::Serialize;
 use std::{net::Ipv4Addr, process::Stdio, time::Duration};
-use tokio::{io::AsyncReadExt, process::Command, time::timeout};
+use tokio::{io::{AsyncReadExt, AsyncWriteExt}, process::Command, time::timeout};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -37,6 +37,24 @@ pub async fn read(host: Ipv4Addr, path: &str, max: usize) -> Option<Vec<u8>> {
         child.wait().await.ok()?.success().then_some(bytes)
     };
     timeout(Duration::from_secs(15), work).await.ok().flatten()
+}
+
+/// Roda um script fixo do app na TV, pela entrada padrão do `sh`.
+pub async fn run(host: Ipv4Addr, script: &str) -> Option<String> {
+    let work = async {
+        let mut child = command(host)
+            .args(["sh", "-s"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .ok()?;
+        let mut input = child.stdin.take()?;
+        input.write_all(script.as_bytes()).await.ok()?;
+        drop(input);
+        let output = child.wait_with_output().await.ok()?;
+        output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+    };
+    timeout(Duration::from_secs(45), work).await.ok().flatten()
 }
 
 fn command(host: Ipv4Addr) -> Command {

@@ -23,6 +23,8 @@ pub enum Error {
     Conflict,
     #[error("A TV não confirmou a mudança.")]
     NotApplied,
+    #[error("O SSH da TV não respondeu.")]
+    Ssh,
     #[error("O chaveiro do sistema não está disponível.")]
     Secrets,
     #[error("Não foi possível guardar a cópia de segurança. Nada foi alterado.")]
@@ -45,6 +47,7 @@ impl Error {
             Self::Untested(_) => "untested",
             Self::Conflict => "conflict",
             Self::NotApplied => "not_applied",
+            Self::Ssh => "ssh",
             Self::Secrets => "secrets",
             Self::Backup => "backup",
             Self::Storage => "storage",

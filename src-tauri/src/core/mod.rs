@@ -1,4 +1,5 @@
 //! Regras do app. Não depende do Tauri.
+pub mod apps;
 pub mod backup;
 pub mod config;
 pub mod discovery;

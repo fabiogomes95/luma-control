@@ -17,6 +17,7 @@ Fora da v1, não implementar: serviços da LG e privacidade, botões do controle
 - SSH só para ícones e nomes de apps, reinício da TV e print quando a API não servir.
 - Qualquer outro uso de SSH exige aprovação do usuário e registro aqui.
 - Exceção aprovada: ler por SSH (só leitura) os fundos já existentes, para poder desfazer a remoção deles.
+- Pedido do usuário: liberar RAM fecha por SSH só apps instalados por ele, fora da tela e com confirmação. Nunca sistema da LG, Luma, Home Chooser ou Homebrew Channel.
 - RAM: Glasshouse, somente com o token de leitura.
 - Widget Lua só é salvo depois de passar no preview do motor do Luma.
 - Checar a versão do Luma antes de gravar. Versão não testada: avisar e pedir confirmação.

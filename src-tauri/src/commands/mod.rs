@@ -1,6 +1,7 @@
 //! Ponte fina entre a interface e o core.
 use crate::core::{
     Result,
+    apps::{Closable, Freed},
     backup::Summary,
     images::{Crop, Measured},
     luma::Rotation,
@@ -130,4 +131,14 @@ pub async fn remove_backgrounds(
 #[tauri::command]
 pub async fn set_greeting(core: Core<'_>, name: String, accept_untested: bool) -> Result<()> {
     core.set_greeting(&name, accept_untested).await
+}
+
+#[tauri::command]
+pub async fn closable_apps(core: Core<'_>) -> Result<Closable> {
+    core.closable_apps().await
+}
+
+#[tauri::command]
+pub async fn close_apps(core: Core<'_>, ids: Vec<String>) -> Result<Freed> {
+    core.close_apps(&ids).await
 }

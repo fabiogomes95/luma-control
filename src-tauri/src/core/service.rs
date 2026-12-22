@@ -1,6 +1,7 @@
 //! O que a interface pode pedir. Gravações passam uma de cada vez.
 use super::{
     Error, Result,
+    apps::{self, Closable, Freed},
     backup::{Change, Entry, History, State, Summary},
     config::{Config, parse_host},
     discovery,
@@ -199,6 +200,15 @@ impl Service {
     pub async fn frame(&self, known: Option<&str>) -> Result<Option<Frame>> {
         let (client, device) = self.paired().await?;
         client.frame(&device, known).await
+    }
+
+    pub async fn closable_apps(&self) -> Result<Closable> {
+        apps::closable(self.host().await?).await
+    }
+
+    pub async fn close_apps(&self, ids: &[String]) -> Result<Freed> {
+        let _writing = self.writing.lock().await;
+        apps::close(self.host().await?, ids).await
     }
 
     pub fn history(&self) -> Vec<Summary> {

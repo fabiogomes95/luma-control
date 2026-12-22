@@ -46,6 +46,8 @@ pub fn run() -> tauri::Result<()> {
             commands::add_background,
             commands::remove_backgrounds,
             commands::set_greeting,
+            commands::closable_apps,
+            commands::close_apps,
         ])
         .run(tauri::generate_context!())
 }
