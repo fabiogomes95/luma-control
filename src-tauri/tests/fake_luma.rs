@@ -4,6 +4,7 @@ use luma_control::core::{
     Error,
     backup::State,
     glasshouse::Glasshouse,
+    images::Crop,
     luma::Rotation,
     secrets::{MemoryStore, Secret, SecretStore},
     service::{Link, Ports, Service},
@@ -24,6 +25,9 @@ struct Tv {
     writes: usize,
     ignore_writes: bool,
     refuse_writes: bool,
+    photos: Vec<String>,
+    /// A foto entra, mas a resposta se perde.
+    lose_reply: bool,
 }
 
 type Shared = Arc<Mutex<Tv>>;
@@ -97,8 +101,10 @@ fn answer(tv: &Shared, head: &str, body: &str) -> (&'static str, String, Vec<u8>
         return reply("401 Unauthorized", json!({ "error": "Pair", "pair": true }));
     }
     if line.starts_with("get /api/settings ") {
+        let mut backgrounds = vec![json!({ "id": "midnight", "name": "Meia-noite" })];
+        backgrounds.extend(tv.photos.iter().map(|id| json!({ "id": id, "name": "" })));
         let runtime = format!("Luma {} · abc\nexe: /x", tv.version);
-        return reply("200 OK", json!({ "runtime": runtime, "settings": tv.settings }));
+        return reply("200 OK", json!({ "runtime": runtime, "settings": tv.settings, "backgrounds": backgrounds }));
     }
     if line.starts_with("post /api/settings?") {
         tv.writes += 1;
@@ -110,6 +116,26 @@ fn answer(tv: &Shared, head: &str, body: &str) -> (&'static str, String, Vec<u8>
         }
         return reply("200 OK", json!({}));
     }
+    if line.starts_with("post /api/photo ") {
+        assert!(head.contains("content-type: image/jpeg"));
+        tv.writes += 1;
+        let id = photo(10 + tv.writes);
+        tv.photos.push(id.clone());
+        return if tv.lose_reply {
+            ("200 OK", String::new(), b"cortado".to_vec())
+        } else {
+            reply("200 OK", json!({ "id": id }))
+        };
+    }
+    if line.starts_with("post /api/photo/delete ") {
+        let id = serde_json::from_str::<Value>(body).unwrap()["id"].as_str().unwrap().to_owned();
+        if tv.settings["background"] == id.as_str() || !tv.photos.contains(&id) {
+            return reply("422 Unprocessable Content", json!({ "error": "Reload the page." }));
+        }
+        tv.writes += 1;
+        tv.photos.retain(|known| *known != id);
+        return reply("200 OK", json!({}));
+    }
     if line.starts_with("get /api/preview.jpg?known=7 ") {
         return ("204 No Content", String::new(), vec![]);
     }
@@ -118,6 +144,10 @@ fn answer(tv: &Shared, head: &str, body: &str) -> (&'static str, String, Vec<u8>
         return ("200 OK", extra, vec![0xff, 0xd8, 1]);
     }
     reply("404 Not Found", json!({ "error": "Not found" }))
+}
+
+fn photo(n: usize) -> String {
+    format!("custom-{n:032x}")
 }
 
 struct Lab {
@@ -133,10 +163,13 @@ impl Lab {
             version: "3.26.0",
             settings: json!({
                 "wallpaper_cycle": true, "wallpaper_interval_minutes": 60, "campo_futuro": [1, 2],
+                "background": photo(1), "greeting_name": "",
             }),
             writes: 0,
             ignore_writes: false,
             refuse_writes: false,
+            photos: vec![photo(1), photo(2)],
+            lose_reply: false,
         }));
         let port = serve(tv.clone()).await;
         let secrets = Arc::new(MemoryStore::default());
@@ -149,6 +182,23 @@ impl Lab {
         let lab = Self::new().await;
         lab.service.pair("127.0.0.1", "123 456").await.unwrap();
         lab
+    }
+
+    /// Um PNG metade preto e a cópia local das duas fotos que já estavam na TV.
+    fn pictures(&self) -> std::path::PathBuf {
+        let folder = self.directory.path().join("data/originals");
+        std::fs::create_dir_all(&folder).unwrap();
+        for n in [1, 2] {
+            image::RgbImage::new(32, 18).save(folder.join(format!("{}.jpg", photo(n)))).unwrap();
+        }
+        let path = self.directory.path().join("foto.png");
+        let color = |x| if x < 160 { image::Rgb([0, 0, 0]) } else { image::Rgb([200, 90, 10]) };
+        image::RgbImage::from_fn(320, 180, |x, _| color(x)).save(&path).unwrap();
+        path
+    }
+
+    fn photos(&self) -> Vec<String> {
+        self.tv.lock().unwrap().photos.clone()
     }
 
     fn files(&self) -> Vec<std::path::PathBuf> {
@@ -218,7 +268,7 @@ async fn muda_e_desfaz_preservando_o_resto() {
     lab.service.set_rotation(FIFTEEN, false).await.unwrap();
     assert_eq!(lab.tv.lock().unwrap().settings["wallpaper_interval_minutes"], 15);
     assert_eq!(lab.tv.lock().unwrap().settings["campo_futuro"], json!([1, 2]));
-    let entry = lab.service.history()[0];
+    let entry = lab.service.history()[0].clone();
     assert_eq!(entry.state, State::Applied);
     lab.service.undo(entry.id, false, false).await.unwrap();
     assert_eq!(lab.tv.lock().unwrap().settings, original);
@@ -309,4 +359,84 @@ async fn aparelho_removido_na_tv_pede_novo_pareamento() {
     let lab = Lab::paired().await;
     lab.secrets.set(Secret::LumaDevice, "outra.chave").unwrap();
     assert_eq!(lab.service.status().await.unwrap().link, Link::NotPaired);
+}
+
+const WHOLE: Crop = Crop { x: 0., y: 0., width: 1. };
+
+#[tokio::test]
+async fn adiciona_fundo_e_desfaz() {
+    let lab = Lab::paired().await;
+    let picture = lab.pictures();
+    assert_eq!(lab.service.measure(&picture, WHOLE).await.unwrap().black, 50);
+    lab.service.add_background(&picture, WHOLE, false).await.unwrap();
+    let gallery = lab.service.gallery().await.unwrap();
+    assert_eq!((gallery.items.len(), gallery.photos, gallery.missing_copies), (4, 3, 0));
+    assert!(!gallery.items[0].removable && gallery.items[1].current);
+    assert_eq!(gallery.items[1].black, Some(100));
+    assert!(matches!(gallery.items[3].black, Some(49..=50)));
+    lab.service.undo(lab.service.history()[0].id, false, false).await.unwrap();
+    assert_eq!(lab.photos(), [photo(1), photo(2)]);
+}
+
+#[tokio::test]
+async fn remove_o_fundo_em_uso_e_devolve() {
+    let lab = Lab::paired().await;
+    lab.pictures();
+    lab.service.remove_backgrounds(vec![photo(1)], false).await.unwrap();
+    assert_eq!(lab.photos(), [photo(2)]);
+    assert_eq!(lab.tv.lock().unwrap().settings["background"], photo(2));
+    assert_eq!(lab.tv.lock().unwrap().settings["campo_futuro"], json!([1, 2]));
+    let id = lab.service.history()[0].id;
+    lab.service.undo(id, false, false).await.unwrap();
+    assert_eq!(lab.photos().len(), 2);
+    lab.service.undo(id, false, false).await.unwrap();
+    assert_eq!(lab.photos().len(), 2, "desfazer de novo não duplica");
+}
+
+#[tokio::test]
+async fn nao_remove_sem_copia_nem_fundo_do_luma() {
+    let lab = Lab::paired().await;
+    // Não há SSH em 127.0.0.1 com esse caminho: a cópia falha.
+    assert!(matches!(lab.service.remove_backgrounds(vec![photo(2)], false).await, Err(Error::Backup)));
+    assert!(matches!(lab.service.remove_backgrounds(vec!["midnight".into()], false).await, Err(Error::Invalid(_))));
+    assert!(lab.service.remove_backgrounds(vec!["custom-../../x".into()], false).await.is_err());
+    assert_eq!((lab.photos().len(), lab.tv.lock().unwrap().writes), (2, 0));
+    assert!(lab.service.history().is_empty());
+}
+
+#[tokio::test]
+async fn envio_sem_resposta_ainda_da_para_desfazer() {
+    let lab = Lab::paired().await;
+    let picture = lab.pictures();
+    lab.tv.lock().unwrap().lose_reply = true;
+    assert!(lab.service.add_background(&picture, WHOLE, false).await.is_err());
+    let entry = lab.service.history()[0].clone();
+    assert_eq!((entry.state, lab.photos().len()), (State::Pending, 3));
+    let added = lab.photos()[2].clone();
+    let copy = lab.directory.path().join(format!("data/originals/{added}.jpg"));
+    image::RgbImage::new(32, 18).save(copy).unwrap();
+    lab.service.undo(entry.id, false, false).await.unwrap();
+    assert_eq!(lab.photos(), [photo(1), photo(2)]);
+}
+
+#[tokio::test]
+async fn remove_todos_e_um_desfazer_devolve_todos() {
+    let lab = Lab::paired().await;
+    lab.pictures();
+    lab.service.remove_backgrounds(vec![photo(1), photo(2)], false).await.unwrap();
+    assert!(lab.photos().is_empty());
+    assert_eq!(lab.tv.lock().unwrap().settings["background"], "midnight");
+    assert_eq!(lab.service.history().len(), 1);
+    lab.service.undo(lab.service.history()[0].id, false, false).await.unwrap();
+    assert_eq!(lab.photos().len(), 2);
+}
+
+#[tokio::test]
+async fn muda_o_nome_da_saudacao_e_desfaz() {
+    let lab = Lab::paired().await;
+    lab.service.set_greeting("  João ", false).await.unwrap();
+    assert_eq!(lab.service.status().await.unwrap().greeting.as_deref(), Some("João"));
+    assert!(lab.service.set_greeting(&"x".repeat(25), false).await.is_err());
+    lab.service.undo(lab.service.history()[0].id, false, false).await.unwrap();
+    assert_eq!(lab.tv.lock().unwrap().settings["greeting_name"], "");
 }

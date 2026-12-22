@@ -10,6 +10,7 @@ export type Status = {
   host: string | null;
   version: { number: string; tested: boolean } | null;
   rotation: Rotation | null;
+  greeting: string | null;
   glasshouse: Glasshouse | null;
 };
 export type Preview = { key: string; on_screen: boolean; jpeg: string };
@@ -17,8 +18,17 @@ export type HistoryEntry = {
   id: number;
   at: number;
   state: 'pending' | 'applied' | 'undone';
-  change: { kind: 'rotation'; before: Rotation; after: Rotation };
+  change:
+    | { kind: 'rotation'; before: Rotation; after: Rotation }
+    | { kind: 'background_added' }
+    | { kind: 'backgrounds_removed'; ids: string[] }
+    | { kind: 'greeting'; before: string; after: string };
 };
+export type Wallpaper = { id: string; name: string; current: boolean; removable: boolean; black: number | null };
+export type Gallery = { items: Wallpaper[]; photos: number; limit: number; missing_copies: number };
+export type Crop = { x: number; y: number; width: number };
+export type Source = { width: number; height: number; jpeg: string };
+export type Measured = { black: number; enlarged: boolean };
 export type CoreError = { code: string; message: string };
 
 export function asError(error: unknown): CoreError {
@@ -39,6 +49,17 @@ export const core = {
   history: () => invoke<HistoryEntry[]>('history'),
   setRotation: (rotation: Rotation, acceptUntested: boolean) =>
     invoke<void>('set_rotation', { rotation, acceptUntested }),
+  gallery: () => invoke<Gallery>('gallery'),
+  thumbnail: (id: string) => invoke<string>('thumbnail', { id }),
+  copyOriginals: () => invoke<void>('copy_originals'),
+  openImage: (path: string) => invoke<Source>('open_image', { path }),
+  measure: (path: string, crop: Crop) => invoke<Measured>('measure', { path, crop }),
+  addBackground: (path: string, crop: Crop, acceptUntested: boolean) =>
+    invoke<void>('add_background', { path, crop, acceptUntested }),
+  removeBackgrounds: (ids: string[], acceptUntested: boolean) =>
+    invoke<void>('remove_backgrounds', { ids, acceptUntested }),
+  setGreeting: (name: string, acceptUntested: boolean) =>
+    invoke<void>('set_greeting', { name, acceptUntested }),
   undo: (id: number, force: boolean, acceptUntested: boolean) =>
     invoke<void>('undo', { id, force, acceptUntested }),
 };

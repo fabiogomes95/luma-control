@@ -1,7 +1,7 @@
 import { Undo2 } from 'lucide-react';
 import { Icon } from '../../components/Icon';
 import type { HistoryEntry } from '../../lib/core';
-import { formatRotation, formatWhen } from '../../lib/format';
+import { formatChange, formatWhen } from '../../lib/format';
 
 type Props = { entries: HistoryEntry[] | null; disabled: boolean; onUndo: (entry: HistoryEntry) => void };
 
@@ -15,7 +15,7 @@ export function Historico({ entries, disabled, onUndo }: Props) {
           <li key={entry.id}>
             <span className="when num">{formatWhen(entry.at)}</span>
             <span className="num">
-              Rodízio de fundos: {formatRotation(entry.change.before)} para {formatRotation(entry.change.after)}
+              {formatChange(entry.change)}
               {entry.state === 'pending' && <span className="muted"> · sem confirmação da TV</span>}
             </span>
             {entry.state === 'undone' ? (

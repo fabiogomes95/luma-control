@@ -32,8 +32,9 @@ button, input, select { font: inherit; color: inherit; }
 .app { display: grid; grid-template-columns: 184px 1fr; height: 100%; }
 .nav { display: flex; flex-direction: column; gap: 20px; padding: 18px 12px; background: var(--surface); border-right: 1px solid var(--line); }
 .nav strong { padding: 0 8px; }
-.nav a { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: var(--radius); color: inherit; text-decoration: none; }
-.nav a[aria-current] { background: var(--surface-raised); box-shadow: inset 2px 0 var(--accent); }
+.nav button { width: 100%; margin-bottom: 2px; border: 0; background: none; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: var(--radius); }
+.nav button:hover { background: var(--surface-raised); }
+.nav button[aria-current] { background: var(--surface-raised); box-shadow: inset 2px 0 var(--accent); }
 .nav .link-state { margin-top: auto; padding: 0 8px; display: flex; gap: 8px; align-items: center; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); flex: none; }
 .dot.ok { background: var(--ok); }
@@ -79,3 +80,30 @@ dialog::backdrop { background: var(--backdrop); }
 dialog h1 { font-size: 16px; margin-bottom: 8px; }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 dialog form { display: grid; gap: 12px; }
+
+.button.quiet { height: 28px; padding: 0 8px; border-color: transparent; background: none; color: var(--text-muted); }
+.button.quiet:hover:not(:disabled) { background: var(--surface-raised); border-color: transparent; color: var(--text); }
+.tools { display: flex; gap: 8px; }
+.tools select { width: 200px; height: 32px; }
+.head h1 .muted { margin-left: 8px; font-size: 14px; font-weight: 400; }
+.outcome { display: flex; align-items: center; gap: 8px; height: 28px; margin-bottom: 12px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px 16px; padding: 0; list-style: none; }
+.gallery.hovering { outline: 2px dashed var(--accent); outline-offset: 8px; border-radius: var(--radius); }
+.thumb { aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text-muted); }
+.thumb.current { border-color: var(--accent); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.wallpaper .row { display: flex; align-items: center; justify-content: space-between; height: 32px; margin-top: 4px; }
+.footnote { margin-top: 20px; }
+
+dialog.wide { width: min(760px, 92vw); }
+.cropper { display: grid; place-items: center; height: min(420px, 52vh); background: var(--bg); overflow: hidden; }
+.canvas { position: relative; display: flex; max-height: 100%; overflow: hidden; }
+.canvas img { display: block; max-width: 100%; max-height: min(420px, 52vh); user-select: none; }
+.frame { position: absolute; outline: 2000px solid var(--backdrop); border: 2px solid var(--accent); cursor: move; touch-action: none; }
+.crop-facts { display: flex; align-items: baseline; gap: 12px; margin: 12px 0; }
+.crop-facts .black { font-size: 18px; font-weight: 600; }
+.zoom { display: flex; align-items: center; gap: 12px; }
+.zoom input { flex: 1; accent-color: var(--accent); }
+.inline { display: flex; gap: 8px; }
+.inline .button { height: 34px; }
+.hint { margin-top: 6px; }

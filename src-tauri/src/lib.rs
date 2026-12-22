@@ -16,6 +16,7 @@ pub fn run() -> tauri::Result<()> {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let paths = app.path();
             app.manage(Service::new(
@@ -37,6 +38,14 @@ pub fn run() -> tauri::Result<()> {
             commands::history,
             commands::set_rotation,
             commands::undo,
+            commands::gallery,
+            commands::thumbnail,
+            commands::copy_originals,
+            commands::open_image,
+            commands::measure,
+            commands::add_background,
+            commands::remove_backgrounds,
+            commands::set_greeting,
         ])
         .run(tauri::generate_context!())
 }

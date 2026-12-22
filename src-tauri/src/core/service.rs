@@ -5,20 +5,27 @@ use super::{
     config::{Config, parse_host},
     discovery,
     glasshouse::{self, Glasshouse},
+    images::{self, Crop, Measured, Opened},
     luma::{self, Frame, LumaClient, Rotation, Snapshot, Version},
+    originals::Originals,
     secrets::{Secret, SecretStore},
     ssh::{self, SshState},
 };
 use serde::Serialize;
+use image::RgbImage;
 use std::{
+    collections::HashMap,
     net::{Ipv4Addr, SocketAddr},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::Arc,
 };
 use tokio::sync::{Mutex, RwLock};
 
 const DEVICE_NAME: &str = "Luma Control";
 const HISTORY_SHOWN: usize = 20;
+/// Limite do próprio Luma para fotos do usuário.
+const MAX_PHOTOS: usize = 30;
+const GREETING: usize = 24;
 
 pub struct Ports {
     pub luma: u16,
@@ -46,13 +53,40 @@ pub struct Status {
     pub host: Option<Ipv4Addr>,
     pub version: Option<Version>,
     pub rotation: Option<Rotation>,
+    pub greeting: Option<String>,
     pub glasshouse: Option<Glasshouse>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Wallpaper {
+    pub id: String,
+    /// Vazio nas fotos do usuário.
+    pub name: String,
+    pub current: bool,
+    /// Os que vêm com o Luma só saem pelo controle, na TV.
+    pub removable: bool,
+    /// `None` enquanto não há cópia local para medir.
+    pub black: Option<u8>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Gallery {
+    pub items: Vec<Wallpaper>,
+    pub photos: usize,
+    pub limit: usize,
+    /// Fotos sem cópia local: não dá para remover com direito a desfazer.
+    pub missing_copies: usize,
 }
 
 pub struct Service {
     config_path: PathBuf,
     config: RwLock<Config>,
     history: History,
+    originals: Originals,
+    /// Preto já medido, por id. Uma foto nunca muda com o mesmo id.
+    measured: Mutex<HashMap<String, u8>>,
+    /// A última imagem aberta para recorte, para não decodificar a cada ajuste.
+    opened: Mutex<Option<(PathBuf, Arc<RgbImage>)>>,
     secrets: Arc<dyn SecretStore>,
     ports: Ports,
     writing: Mutex<()>,
@@ -70,6 +104,9 @@ impl Service {
             config: RwLock::new(Config::load(&config_path)),
             config_path,
             history: History::new(data_dir.join("history")),
+            originals: Originals::new(data_dir.join("originals")),
+            measured: Mutex::default(),
+            opened: Mutex::default(),
             secrets,
             ports,
             writing: Mutex::new(()),
@@ -78,7 +115,7 @@ impl Service {
 
     pub async fn status(&self) -> Result<Status> {
         let mut status =
-            Status { link: Link::NotConfigured, host: None, version: None, rotation: None, glasshouse: None };
+            Status { link: Link::NotConfigured, host: None, version: None, rotation: None, greeting: None, glasshouse: None };
         let Ok(host) = self.host().await else { return Ok(status) };
         status.host = Some(host);
         let (device, token) =
@@ -95,6 +132,7 @@ impl Service {
         status.link = match luma {
             Ok(Some(snapshot)) => {
                 status.rotation = Rotation::of(&snapshot.settings).ok();
+                status.greeting = snapshot.greeting().ok().map(str::to_owned);
                 status.version = Some(snapshot.version);
                 Link::Online
             }
@@ -188,6 +226,140 @@ impl Service {
         }
     }
 
+    pub async fn gallery(&self) -> Result<Gallery> {
+        let (client, device) = self.paired().await?;
+        let snapshot = client.snapshot(&device).await?;
+        let current = snapshot.current_background()?.to_owned();
+        let mut items = Vec::new();
+        for background in snapshot.backgrounds {
+            let photo = luma::is_photo(&background.id);
+            let black = if photo { self.black(&background.id).await } else { None };
+            items.push(Wallpaper {
+                current: background.id == current,
+                removable: photo,
+                black,
+                id: background.id,
+                name: background.name,
+            });
+        }
+        let photos = items.iter().filter(|item| item.removable).count();
+        let missing_copies =
+            items.iter().filter(|item| item.removable && !self.originals.has(&item.id)).count();
+        Ok(Gallery { items, photos, limit: MAX_PHOTOS, missing_copies })
+    }
+
+    pub async fn thumbnail(&self, id: &str) -> Result<Vec<u8>> {
+        let (client, device) = self.paired().await?;
+        client.thumbnail(&device, id).await
+    }
+
+    /// Copia para este computador as fotos que ainda só existem na TV.
+    pub async fn copy_originals(&self) -> Result<()> {
+        let host = self.host().await?;
+        let (client, device) = self.paired().await?;
+        for background in client.snapshot(&device).await?.backgrounds {
+            if luma::is_photo(&background.id) {
+                self.originals.fetch(host, &background.id).await?;
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn open_image(&self, path: &Path) -> Result<Opened> {
+        let image = self.image(path).await?;
+        blocking(move || images::open(&image)).await
+    }
+
+    pub async fn measure(&self, path: &Path, crop: Crop) -> Result<Measured> {
+        let image = self.image(path).await?;
+        blocking(move || images::measure(&image, crop)).await
+    }
+
+    pub async fn add_background(&self, path: &Path, crop: Crop, accept_untested: bool) -> Result<()> {
+        let image = self.image(path).await?;
+        let jpeg = blocking(move || images::crop(&image, crop)).await?;
+        let _writing = self.writing.lock().await;
+        let (client, device) = self.paired().await?;
+        let snapshot = client.snapshot(&device).await?;
+        supported(&snapshot, accept_untested)?;
+        let known: Vec<String> = snapshot.backgrounds.iter().map(|item| item.id.clone()).collect();
+        if known.iter().filter(|id| luma::is_photo(id)).count() >= MAX_PHOTOS {
+            return Err(Error::Invalid("A galeria da TV está cheia. Remova um fundo antes."));
+        }
+        let change = Change::BackgroundAdded { id: None, known: known.clone() };
+        let mut entry = self.history.record(change, &snapshot.version.number, &snapshot.settings)?;
+        let id = match self.send_photo(&client, &device, jpeg).await {
+            Ok(id) => id,
+            Err(error) => {
+                if matches!(error, Error::Refused(_) | Error::NotPaired) {
+                    self.history.discard(entry.id);
+                }
+                return Err(error);
+            }
+        };
+        entry.change = Change::BackgroundAdded { id: Some(id), known };
+        self.finish(&mut entry, State::Applied)
+    }
+
+    /// Sem cópia local de todas as fotos, não remove nenhuma.
+    pub async fn remove_backgrounds(&self, ids: Vec<String>, accept_untested: bool) -> Result<()> {
+        if !ids.iter().all(|id| luma::is_photo(id)) {
+            return Err(Error::Invalid("O fundo que vem com o Luma só sai pelo controle, na TV."));
+        }
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let _writing = self.writing.lock().await;
+        let host = self.host().await?;
+        let (client, device) = self.paired().await?;
+        let snapshot = client.snapshot(&device).await?;
+        supported(&snapshot, accept_untested)?;
+        if !ids.iter().all(|id| snapshot.has_background(id)) {
+            return Err(Error::Conflict);
+        }
+        for id in &ids {
+            self.originals.fetch(host, id).await?;
+        }
+        let change = Change::BackgroundsRemoved { ids: ids.clone() };
+        let mut entry = self.history.record(change, &snapshot.version.number, &snapshot.settings)?;
+        match delete_photos(&client, &device, snapshot, &ids).await {
+            Ok(()) => self.finish(&mut entry, State::Applied),
+            Err(error) => {
+                // Uma recusa no meio do lote deixa parte removida: aí o registro fica.
+                if ids.len() == 1 && matches!(error, Error::Refused(_) | Error::NotPaired) {
+                    self.history.discard(entry.id);
+                }
+                Err(error)
+            }
+        }
+    }
+
+    pub async fn set_greeting(&self, name: &str, accept_untested: bool) -> Result<()> {
+        let after = name.trim().to_owned();
+        if after.chars().count() > GREETING || after.chars().any(char::is_control) {
+            return Err(Error::Invalid("O nome pode ter até 24 caracteres."));
+        }
+        let _writing = self.writing.lock().await;
+        let (client, device) = self.paired().await?;
+        let snapshot = client.snapshot(&device).await?;
+        supported(&snapshot, accept_untested)?;
+        let before = snapshot.greeting()?.to_owned();
+        if before == after {
+            return Ok(());
+        }
+        let change = Change::Greeting { before, after: after.clone() };
+        let mut entry = self.history.record(change, &snapshot.version.number, &snapshot.settings)?;
+        match write_greeting(&client, &device, snapshot, &after).await {
+            Ok(()) => self.finish(&mut entry, State::Applied),
+            Err(error) => {
+                if matches!(error, Error::Refused(_) | Error::NotPaired) {
+                    self.history.discard(entry.id);
+                }
+                Err(error)
+            }
+        }
+    }
+
     /// Só volta se a TV ainda está como a mudança deixou, ou com `force`.
     pub async fn undo(&self, id: u64, force: bool, accept_untested: bool) -> Result<()> {
         let _writing = self.writing.lock().await;
@@ -198,17 +370,83 @@ impl Service {
         let (client, device) = self.paired().await?;
         let snapshot = client.snapshot(&device).await?;
         supported(&snapshot, accept_untested)?;
-        let Change::Rotation { before, after } = entry.change;
-        let current = Rotation::of(&snapshot.settings)?;
-        if current != before {
-            if current != after && !force {
-                return Err(Error::Conflict);
+        entry.settings_before_undo = Some(snapshot.settings.clone());
+        match entry.change.clone() {
+            Change::Rotation { before, after } => {
+                let current = Rotation::of(&snapshot.settings)?;
+                if current != before {
+                    if current != after && !force {
+                        return Err(Error::Conflict);
+                    }
+                    self.history.save(&entry)?;
+                    write_rotation(&client, &device, snapshot, before).await?;
+                }
             }
-            entry.settings_before_undo = Some(snapshot.settings.clone());
-            self.history.save(&entry)?;
-            write_rotation(&client, &device, snapshot, before).await?;
+            Change::BackgroundAdded { id, known } => {
+                let added = match id {
+                    Some(id) => Some(id).filter(|id| snapshot.has_background(id)),
+                    None => only_new(&snapshot, &known)?,
+                };
+                if let Some(id) = added {
+                    self.originals.fetch(self.host().await?, &id).await?;
+                    self.history.save(&entry)?;
+                    delete_photos(&client, &device, snapshot, &[id]).await?;
+                }
+            }
+            Change::BackgroundsRemoved { ids } => {
+                let mut ids = ids;
+                for position in 0..ids.len() {
+                    let id = &ids[position];
+                    if snapshot.has_background(id) {
+                        continue;
+                    }
+                    let jpeg = self.originals.get(id).ok_or(Error::Backup)?;
+                    // O id novo é salvo a cada foto: se cair no meio, desfazer de novo não duplica.
+                    ids[position] = self.send_photo(&client, &device, jpeg).await?;
+                    entry.change = Change::BackgroundsRemoved { ids: ids.clone() };
+                    self.history.save(&entry)?;
+                }
+            }
+            Change::Greeting { before, after } => {
+                let current = snapshot.greeting()?;
+                if current != before {
+                    if current != after && !force {
+                        return Err(Error::Conflict);
+                    }
+                    self.history.save(&entry)?;
+                    write_greeting(&client, &device, snapshot, &before).await?;
+                }
+            }
         }
         self.finish(&mut entry, State::Undone)
+    }
+
+    /// Envia, guarda a cópia com o id novo e confere que a foto entrou na galeria.
+    async fn send_photo(&self, client: &LumaClient, device: &str, jpeg: Vec<u8>) -> Result<String> {
+        let id = client.add_photo(device, jpeg.clone()).await?;
+        self.originals.put(&id, &jpeg)?;
+        if client.snapshot(device).await?.has_background(&id) { Ok(id) } else { Err(Error::NotApplied) }
+    }
+
+    async fn black(&self, id: &str) -> Option<u8> {
+        if let Some(black) = self.measured.lock().await.get(id) {
+            return Some(*black);
+        }
+        let bytes = self.originals.get(id)?;
+        let black = blocking(move || images::black_of(&bytes)).await.ok()?;
+        self.measured.lock().await.insert(id.into(), black);
+        Some(black)
+    }
+
+    async fn image(&self, path: &Path) -> Result<Arc<RgbImage>> {
+        let mut opened = self.opened.lock().await;
+        if let Some((_, image)) = opened.as_ref().filter(|(known, _)| known == path) {
+            return Ok(image.clone());
+        }
+        let source = path.to_owned();
+        let image = Arc::new(blocking(move || images::load(&source)).await?);
+        *opened = Some((path.to_owned(), image.clone()));
+        Ok(image)
     }
 
     fn finish(&self, entry: &mut Entry, state: State) -> Result<()> {
@@ -249,6 +487,57 @@ impl Service {
             .await
             .map_err(|_| Error::Secrets)?
     }
+}
+
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|_| Error::Invalid("Não foi possível processar a imagem."))?
+}
+
+/// A única foto que não existia antes. Mais de uma: não dá para saber qual é a do app.
+fn only_new(snapshot: &Snapshot, known: &[String]) -> Result<Option<String>> {
+    let mut new = snapshot.backgrounds.iter().filter(|item| !known.contains(&item.id));
+    let first = new.next().map(|item| item.id.clone());
+    if new.next().is_some() { Err(Error::Conflict) } else { Ok(first) }
+}
+
+/// O Luma não apaga o fundo em uso: antes, passa para o seguinte que vai ficar.
+async fn delete_photos(
+    client: &LumaClient,
+    device: &str,
+    mut snapshot: Snapshot,
+    ids: &[String],
+) -> Result<()> {
+    let current = snapshot.current_background()?;
+    if ids.iter().any(|id| id == current) {
+        let list = &snapshot.backgrounds;
+        let position = list.iter().position(|item| item.id == current).unwrap_or(0);
+        let next = (1..=list.len())
+            .filter_map(|step| list.get((position + step) % list.len()))
+            .find(|item| !ids.contains(&item.id))
+            .ok_or(Error::Invalid("A TV precisa ficar com pelo menos um fundo."))?
+            .id
+            .clone();
+        snapshot.settings.insert("background".into(), next.into());
+        client.save_settings(device, "background", &snapshot.settings).await?;
+    }
+    for id in ids {
+        client.delete_photo(device, id).await?;
+    }
+    let now = client.snapshot(device).await?;
+    if ids.iter().any(|id| now.has_background(id)) { Err(Error::NotApplied) } else { Ok(()) }
+}
+
+async fn write_greeting(
+    client: &LumaClient,
+    device: &str,
+    mut snapshot: Snapshot,
+    name: &str,
+) -> Result<()> {
+    snapshot.settings.insert("greeting_name".into(), name.into());
+    client.save_settings(device, "greeting_name", &snapshot.settings).await?;
+    if client.snapshot(device).await?.greeting()? == name { Ok(()) } else { Err(Error::NotApplied) }
 }
 
 fn supported(snapshot: &Snapshot, accept_untested: bool) -> Result<()> {

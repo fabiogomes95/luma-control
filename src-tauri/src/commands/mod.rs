@@ -2,13 +2,14 @@
 use crate::core::{
     Result,
     backup::Summary,
+    images::{Crop, Measured},
     luma::Rotation,
-    service::{Service, Status},
+    service::{Gallery, Service, Status},
     ssh::SshState,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Serialize;
-use std::net::Ipv4Addr;
+use std::{net::Ipv4Addr, path::PathBuf};
 use tauri::State;
 
 type Core<'a> = State<'a, Service>;
@@ -72,4 +73,61 @@ pub async fn set_rotation(core: Core<'_>, rotation: Rotation, accept_untested: b
 #[tauri::command]
 pub async fn undo(core: Core<'_>, id: u64, force: bool, accept_untested: bool) -> Result<()> {
     core.undo(id, force, accept_untested).await
+}
+
+#[derive(Serialize)]
+pub struct Source {
+    width: u32,
+    height: u32,
+    jpeg: String,
+}
+
+#[tauri::command]
+pub async fn gallery(core: Core<'_>) -> Result<Gallery> {
+    core.gallery().await
+}
+
+#[tauri::command]
+pub async fn thumbnail(core: Core<'_>, id: String) -> Result<String> {
+    Ok(STANDARD.encode(core.thumbnail(&id).await?))
+}
+
+#[tauri::command]
+pub async fn copy_originals(core: Core<'_>) -> Result<()> {
+    core.copy_originals().await
+}
+
+#[tauri::command]
+pub async fn open_image(core: Core<'_>, path: PathBuf) -> Result<Source> {
+    let opened = core.open_image(&path).await?;
+    Ok(Source { width: opened.width, height: opened.height, jpeg: STANDARD.encode(opened.preview) })
+}
+
+#[tauri::command]
+pub async fn measure(core: Core<'_>, path: PathBuf, crop: Crop) -> Result<Measured> {
+    core.measure(&path, crop).await
+}
+
+#[tauri::command]
+pub async fn add_background(
+    core: Core<'_>,
+    path: PathBuf,
+    crop: Crop,
+    accept_untested: bool,
+) -> Result<()> {
+    core.add_background(&path, crop, accept_untested).await
+}
+
+#[tauri::command]
+pub async fn remove_backgrounds(
+    core: Core<'_>,
+    ids: Vec<String>,
+    accept_untested: bool,
+) -> Result<()> {
+    core.remove_backgrounds(ids, accept_untested).await
+}
+
+#[tauri::command]
+pub async fn set_greeting(core: Core<'_>, name: String, accept_untested: bool) -> Result<()> {
+    core.set_greeting(&name, accept_untested).await
 }

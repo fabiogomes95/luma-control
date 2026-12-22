@@ -47,11 +47,20 @@ impl Rotation {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Background {
+    pub id: String,
+    /// Vazio nas fotos do usuário.
+    #[serde(default)]
+    pub name: String,
+}
+
 /// O que o app usa da resposta de `/api/settings`. O resto é preservado em `settings`.
 #[derive(Clone, Debug)]
 pub struct Snapshot {
     pub settings: Map<String, Value>,
     pub version: Version,
+    pub backgrounds: Vec<Background>,
 }
 
 impl Snapshot {
@@ -66,7 +75,24 @@ impl Snapshot {
         let Some(Value::Object(settings)) = body.get_mut("settings").map(Value::take) else {
             return Err(Error::Format);
         };
+        let backgrounds = match body.get_mut("backgrounds").map(Value::take) {
+            Some(list) => serde_json::from_value(list).map_err(|_| Error::Format)?,
+            None => vec![],
+        };
         let tested = TESTED.contains(&number.as_str());
-        Ok(Self { settings, version: Version { number, tested } })
+        Ok(Self { settings, version: Version { number, tested }, backgrounds })
+    }
+
+    /// O nome que vem depois de "Bom dia". Vazio: saudação sem nome.
+    pub fn greeting(&self) -> Result<&str> {
+        self.settings.get("greeting_name").and_then(Value::as_str).ok_or(Error::Format)
+    }
+
+    pub fn current_background(&self) -> Result<&str> {
+        self.settings.get("background").and_then(Value::as_str).ok_or(Error::Format)
+    }
+
+    pub fn has_background(&self, id: &str) -> bool {
+        self.backgrounds.iter().any(|item| item.id == id)
     }
 }

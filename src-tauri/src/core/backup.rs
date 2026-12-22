@@ -19,10 +19,15 @@ pub enum State {
     Undone,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Change {
     Rotation { before: Rotation, after: Rotation },
+    /// `id` é `None` enquanto a TV não confirma qual foto entrou.
+    BackgroundAdded { id: Option<String>, known: Vec<String> },
+    /// As fotos ficam em `originals`, com os mesmos ids.
+    BackgroundsRemoved { ids: Vec<String> },
+    Greeting { before: String, after: String },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -41,7 +46,7 @@ pub struct Entry {
 }
 
 /// O que a interface mostra, sem os ajustes completos.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Summary {
     pub id: u64,
     pub at: u64,

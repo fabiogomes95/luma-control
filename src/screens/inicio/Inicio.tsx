@@ -1,15 +1,15 @@
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Confirm, type Question } from '../../components/Confirm';
+import { Confirm } from '../../components/Confirm';
 import { Icon } from '../../components/Icon';
 import { Notice } from '../../components/Notice';
-import { asError, core, type HistoryEntry, type Rotation, type Status } from '../../lib/core';
-import { formatInterval, formatNumber } from '../../lib/format';
+import { asError, core, type HistoryEntry, type Status } from '../../lib/core';
+import { formatNumber } from '../../lib/format';
+import { useWriter } from '../../lib/useWriter';
 import { Historico } from './Historico';
+import { Saudacao } from './Saudacao';
 import { Tela } from './Tela';
 import { TokenDialog } from './TokenDialog';
-
-const INTERVALS = [1, 5, 15, 30, 60, 180, 360, 1440];
 
 type Props = { status: Status; refresh: () => Promise<void> };
 
@@ -17,19 +17,13 @@ export function Inicio({ status, refresh }: Props) {
   const online = status.link === 'online';
   const [ssh, setSsh] = useState<'ready' | 'unavailable' | null>(null);
   const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [question, setQuestion] = useState<Question | null>(null);
   const [asksToken, setAsksToken] = useState(false);
   const [search, setSearch] = useState<'idle' | 'running' | 'none'>('idle');
 
   const loadHistory = useCallback(async () => {
-    try {
-      setEntries(await core.history());
-    } catch (failure) {
-      setMessage(asError(failure).message);
-    }
+    setEntries(await core.history().catch(() => []));
   }, []);
+  const { busy, message, setMessage, question, setQuestion, write } = useWriter(() => Promise.all([refresh(), loadHistory()]));
 
   const checkSsh = useCallback(async () => {
     setSsh(null);
@@ -43,34 +37,6 @@ export function Inicio({ status, refresh }: Props) {
       void checkSsh();
     } else setSsh(null);
   }, [online, checkSsh]);
-
-  async function write(send: (force: boolean, acceptUntested: boolean) => Promise<void>, force = false, untested = false) {
-    setBusy(true);
-    setMessage('');
-    try {
-      await send(force, untested);
-    } catch (failure) {
-      const error = asError(failure);
-      if (error.code === 'untested') {
-        setQuestion({
-          title: 'Versão do Luma não testada',
-          text: `${error.message} O formato pode ter mudado. A cópia de segurança é feita antes.`,
-          action: 'Gravar mesmo assim',
-          onAccept: () => void write(send, force, true),
-        });
-      } else if (error.code === 'conflict') {
-        setQuestion({
-          title: 'O ajuste mudou na TV',
-          text: 'Alguém alterou este ajuste depois. Desfazer agora volta ao valor antigo e descarta essa alteração.',
-          action: 'Desfazer mesmo assim',
-          onAccept: () => void write(send, true, untested),
-        });
-      } else setMessage(error.message);
-    } finally {
-      await Promise.all([refresh(), loadHistory()]);
-      setBusy(false);
-    }
-  }
 
   async function find() {
     setSearch('running');
@@ -153,28 +119,8 @@ export function Inicio({ status, refresh }: Props) {
               <dt>SSH</dt><dd>{!online ? 'Fora do ar' : ssh === null ? 'Testando' : ssh === 'ready' ? 'Ativo' : 'Sem acesso'}</dd>
             </dl>
           </section>
-          <section>
-            <h2 id="rodizio">Rodízio de fundos</h2>
-            <select
-              className="input num"
-              aria-labelledby="rodizio"
-              disabled={!online || busy || !status.rotation}
-              value={status.rotation ? (!status.rotation.enabled ? 'off' : status.rotation.minutes ?? 'on') : ''}
-              onChange={(event) => {
-                const choice = event.target.value;
-                const kept = status.rotation?.minutes ?? null;
-                const next: Rotation = { enabled: choice !== 'off', minutes: choice === 'off' || choice === 'on' ? kept : Number(choice) };
-                void write((_, untested) => core.setRotation(next, untested));
-              }}
-            >
-              {!status.rotation && <option value="">Sem leitura</option>}
-              <option value="off">Desligado</option>
-              {status.rotation?.minutes === null
-                ? <option value="on">Ligado, a cada 15 min</option>
-                : INTERVALS.map((minutes) => <option key={minutes} value={minutes}>A cada {formatInterval(minutes)}</option>)}
-            </select>
-            <p className="error" role="alert">{message}</p>
-          </section>
+          <Saudacao name={status.greeting} disabled={busy || !online} onSave={(name) => void write((_, untested) => core.setGreeting(name, untested))} />
+          <p className="error" role="alert">{message}</p>
         </aside>
       </div>
       {question && <Confirm question={question} onClose={() => setQuestion(null)} />}

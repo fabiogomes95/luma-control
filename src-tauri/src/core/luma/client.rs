@@ -6,6 +6,8 @@ use std::{net::SocketAddr, time::Duration};
 
 const CONNECT: Duration = Duration::from_secs(2);
 const REQUEST: Duration = Duration::from_secs(8);
+/// A TV prepara três versões da foto antes de responder.
+const PHOTO: Duration = Duration::from_secs(65);
 const MAX_BODY: usize = 4 * 1024 * 1024;
 const COOKIE: &str = "luma_device=";
 
@@ -89,6 +91,32 @@ impl LumaClient {
             return Err(Error::Format);
         }
         Ok(Some(Frame { key, on_screen, jpeg }))
+    }
+
+    pub async fn thumbnail(&self, device: &str, id: &str) -> Result<Vec<u8>> {
+        if !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+            return Err(Error::Format);
+        }
+        let request = self.http.get(format!("{}/api/thumbnail/{id}", self.base));
+        let jpeg = body(checked(auth(request, device).send().await?).await?).await?;
+        if jpeg.starts_with(&[0xff, 0xd8]) { Ok(jpeg) } else { Err(Error::Format) }
+    }
+
+    /// Envia um JPEG de 1920 × 1080 e devolve o id que a TV deu.
+    pub async fn add_photo(&self, device: &str, jpeg: Vec<u8>) -> Result<String> {
+        let request = self
+            .post("/api/photo")
+            .timeout(PHOTO)
+            .header(header::CONTENT_TYPE, "image/jpeg")
+            .body(jpeg);
+        let reply = parse(checked(auth(request, device).send().await?).await?).await?;
+        reply.get("id").and_then(Value::as_str).map(str::to_owned).ok_or(Error::Format)
+    }
+
+    pub async fn delete_photo(&self, device: &str, id: &str) -> Result<()> {
+        let request = self.post("/api/photo/delete").json(&json!({ "id": id }));
+        checked(auth(request, device).send().await?).await?;
+        Ok(())
     }
 
     fn post(&self, route: &str) -> RequestBuilder {
