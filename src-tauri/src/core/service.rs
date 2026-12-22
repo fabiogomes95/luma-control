@@ -43,6 +43,8 @@ impl Default for Ports {
 pub enum Link {
     NotConfigured,
     Offline,
+    /// A TV responde, mas o Luma não: em espera ou com ele fechado.
+    LumaClosed,
     NotPaired,
     Online,
 }
@@ -137,7 +139,10 @@ impl Service {
                 Link::Online
             }
             Ok(None) | Err(Error::NotPaired) => Link::NotPaired,
-            Err(Error::Offline | Error::Timeout) => Link::Offline,
+            Err(Error::Offline | Error::Timeout) => match glasshouse {
+                Glasshouse::Ready { .. } | Glasshouse::TokenRefused => Link::LumaClosed,
+                Glasshouse::NoToken | Glasshouse::Stopped => Link::Offline,
+            },
             Err(error) => return Err(error),
         };
         // Com a TV desligada, o Glasshouse parado não é notícia.

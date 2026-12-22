@@ -153,7 +153,7 @@ export function Fundos({ status, refresh }: Props) {
       </div>
       {(!online || copy === 'failed' || (error && !gallery)) && (
         <div className="notices">
-          {!online && <Notice>A TV está fora do ar. A galeria volta a responder quando ela ligar.</Notice>}
+          {!online && <Notice>{status.link === 'luma_closed' ? 'O Luma não está aberto. Ligue a TV ou aperte Home no controle para mudar os fundos.' : 'A TV está fora do ar. A galeria volta a responder quando ela ligar.'}</Notice>}
           {online && copy === 'failed' && (
             <Notice action={<button className="button" onClick={() => void makeCopies()}>Tentar de novo</button>}>
               Faltam cópias de {missing} fundos porque o SSH da TV não respondeu. Sem a cópia, o app não remove.

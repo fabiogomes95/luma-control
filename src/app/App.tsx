@@ -11,6 +11,7 @@ import { Pareamento } from '../screens/pareamento/Pareamento';
 const LINK: Record<Link, { label: string; tone: string }> = {
   online: { label: 'TV conectada', tone: 'ok' },
   offline: { label: 'TV fora do ar', tone: '' },
+  luma_closed: { label: 'Luma fechado', tone: 'warning' },
   not_paired: { label: 'Falta parear', tone: 'warning' },
   not_configured: { label: 'Falta parear', tone: 'warning' },
 };

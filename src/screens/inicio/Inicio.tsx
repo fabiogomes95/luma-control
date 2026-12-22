@@ -67,6 +67,9 @@ export function Inicio({ status, refresh }: Props) {
       </Notice>,
     );
   }
+  if (status.link === 'luma_closed') {
+    notices.push(<Notice key="closed">A TV responde, mas o Luma não está aberto. Ligue a TV ou aperte Home no controle.</Notice>);
+  }
   if (status.version && !status.version.tested) {
     notices.push(<Notice key="version">O Luma {status.version.number} ainda não foi testado com este app. Ele vai pedir confirmação antes de gravar.</Notice>);
   }
@@ -95,7 +98,7 @@ export function Inicio({ status, refresh }: Props) {
       {notices.length > 0 && <div className="notices">{notices}</div>}
       <div className="inicio">
         <div>
-          <Tela online={online} />
+          <Tela online={online} away={status.link === 'luma_closed' ? 'Luma fechado' : 'TV fora do ar'} />
           <Historico
             entries={entries}
             disabled={busy || !online}
@@ -114,9 +117,9 @@ export function Inicio({ status, refresh }: Props) {
             <h2>Conexão</h2>
             <dl className="facts num">
               <dt>Endereço</dt><dd>{status.host}</dd>
-              <dt>Luma</dt><dd>{status.version?.number ?? 'Fora do ar'}</dd>
+              <dt>Luma</dt><dd>{status.version?.number ?? (status.link === 'luma_closed' ? 'Fechado' : 'Fora do ar')}</dd>
               <dt>Glasshouse</dt><dd>{!house ? 'Fora do ar' : house === 'stopped' ? 'Parado' : house === 'ready' ? 'Ativo' : 'Sem acesso'}</dd>
-              <dt>SSH</dt><dd>{!online ? 'Fora do ar' : ssh === null ? 'Testando' : ssh === 'ready' ? 'Ativo' : 'Sem acesso'}</dd>
+              <dt>SSH</dt><dd>{!online ? 'Não testado' : ssh === null ? 'Testando' : ssh === 'ready' ? 'Ativo' : 'Sem acesso'}</dd>
             </dl>
           </section>
           <Saudacao name={status.greeting} disabled={busy || !online} onSave={(name) => void write((_, untested) => core.setGreeting(name, untested))} />

@@ -155,6 +155,7 @@ struct Lab {
     secrets: Arc<MemoryStore>,
     service: Service,
     directory: tempfile::TempDir,
+    port: u16,
 }
 
 impl Lab {
@@ -175,7 +176,7 @@ impl Lab {
         let secrets = Arc::new(MemoryStore::default());
         let directory = tempfile::tempdir().unwrap();
         let service = open(&directory, &secrets, port);
-        Self { tv, secrets, service, directory }
+        Self { tv, secrets, service, directory, port }
     }
 
     async fn paired() -> Self {
@@ -439,4 +440,16 @@ async fn muda_o_nome_da_saudacao_e_desfaz() {
     assert!(lab.service.set_greeting(&"x".repeat(25), false).await.is_err());
     lab.service.undo(lab.service.history()[0].id, false, false).await.unwrap();
     assert_eq!(lab.tv.lock().unwrap().settings["greeting_name"], "");
+}
+
+#[tokio::test]
+async fn luma_fechado_nao_e_tv_desligada() {
+    let lab = Lab::paired().await;
+    lab.service.set_glasshouse_token(TOKEN).await.unwrap();
+    let path = lab.directory.path();
+    let ports = Ports { luma: 9, glasshouse: lab.port };
+    let closed = Service::new(path.join("config"), path.join("data"), lab.secrets.clone(), ports);
+    let status = closed.status().await.unwrap();
+    assert_eq!(status.link, Link::LumaClosed);
+    assert!(matches!(status.glasshouse, Some(Glasshouse::Ready { .. })));
 }

@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 
-export type Link = 'not_configured' | 'offline' | 'not_paired' | 'online';
+export type Link = 'not_configured' | 'offline' | 'luma_closed' | 'not_paired' | 'online';
 export type Rotation = { enabled: boolean; minutes: number | null };
 export type Glasshouse =
   | { state: 'ready'; memory: { available_mb: number; total_mb: number } }

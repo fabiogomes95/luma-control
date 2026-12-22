@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { core, type Preview } from '../../lib/core';
 import { usePolling } from '../../lib/usePolling';
 
-export function Tela({ online }: { online: boolean }) {
+export function Tela({ online, away }: { online: boolean; away: string }) {
   const last = useRef<Preview | null>(null);
   const [shown, setShown] = useState<Preview | null>(null);
   const { error } = usePolling(async () => {
@@ -16,14 +16,14 @@ export function Tela({ online }: { online: boolean }) {
 
   const stale = !online || error !== null;
   const caption = !online
-    ? shown ? 'Última imagem antes de a TV sair do ar.' : ''
+    ? shown ? 'Última imagem recebida.' : ''
     : error ? error.message
     : shown && !shown.on_screen ? 'Outro app está aberto na TV. Esta é a tela do Luma.' : 'Tela atual da TV.';
 
   return (
     <div>
       <div className="screen">
-        <span>{online ? 'Carregando imagem' : 'TV fora do ar'}</span>
+        <span>{online ? 'Carregando imagem' : away}</span>
         {shown && <img className={stale ? 'stale' : ''} src={`data:image/jpeg;base64,${shown.jpeg}`} alt="Tela inicial da TV" />}
       </div>
       <p className="caption muted">{caption}</p>
