@@ -50,3 +50,7 @@ pnpm typecheck && pnpm build
 ```
 
 Os testes usam uma TV de mentira e nunca acessam a real.
+
+## Licença
+
+[GPL-3.0](LICENSE). Você pode usar, estudar, mudar e distribuir. Quem distribuir uma versão modificada precisa liberar o código dela também.
