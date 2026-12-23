@@ -9,9 +9,12 @@ use crate::core::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use std::time::Duration;
 
 /// Limite do Luma para os dados de teste.
 const SAMPLE: usize = 65_536;
+/// Tentativas até a listagem geral da TV mostrar o que foi salvo.
+const CATCH_UP: usize = 15;
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(tag = "to", rename_all = "snake_case")]
@@ -260,9 +263,8 @@ impl Service {
             (Some(before), _) => write_source(undo.client, undo.device, before, revision).await,
             (None, Some(revision)) => {
                 let delete = json!({ "action": "delete", "revision": revision });
-                undo.client.lua(undo.device, &delete).await?;
-                let now = undo.client.snapshot(undo.device).await?;
-                if now.widgets.iter().any(|w| w.revision.as_deref() == Some(revision)) {
+                let now = edit(undo.client, undo.device, &delete).await?;
+                if now.iter().any(|w| w.revision.as_deref() == Some(revision)) {
                     Err(Error::NotApplied)
                 } else {
                     Ok(())
@@ -352,6 +354,20 @@ async fn write_weather(client: &LumaClient, device: &str, id: &Value, weather: &
     if now.widget(id)?.weather.as_ref() == Some(weather) { Ok(()) } else { Err(Error::NotApplied) }
 }
 
+/// Grava e devolve a lista nova. A de `/api/settings` se atualiza um pouco depois:
+/// espera por ela, para a próxima leitura não usar uma revisão que já não existe.
+async fn edit(client: &LumaClient, device: &str, command: &Value) -> Result<Vec<Widget>> {
+    let mut reply = client.lua(device, command).await?;
+    let now = Widget::list(reply.get_mut("widgets").map(Value::take).ok_or(Error::Format)?)?;
+    for _ in 0..CATCH_UP {
+        if client.snapshot(device).await?.widgets.iter().map(|w| &w.revision).eq(now.iter().map(|w| &w.revision)) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    Ok(now)
+}
+
 /// Salva e confere na TV: o código lido de volta precisa ser o enviado.
 async fn write_source(
     client: &LumaClient,
@@ -359,8 +375,8 @@ async fn write_source(
     source: &Value,
     previous: Option<&str>,
 ) -> Result<()> {
-    client.lua(device, &json!({ "action": "save", "source": source, "previous": previous })).await?;
-    for widget in client.snapshot(device).await?.widgets {
+    let save = json!({ "action": "save", "source": source, "previous": previous });
+    for widget in edit(client, device, &save).await? {
         let Some(revision) = widget.revision else { continue };
         let reply = client.lua(device, &json!({ "action": "read", "revision": revision })).await?;
         if reply.get("source").map(code) == Some(code(source)) {

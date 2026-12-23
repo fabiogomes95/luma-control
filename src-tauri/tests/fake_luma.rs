@@ -28,6 +28,8 @@ struct Tv {
     refuse_writes: bool,
     photos: Vec<String>,
     widgets: Vec<Value>,
+    /// A listagem geral demora um pouco a mostrar o que acabou de ser salvo.
+    late: Option<Vec<Value>>,
     /// Fontes dos personalizados, por revisão.
     sources: Vec<(String, Value)>,
     /// A foto entra, mas a resposta se perde.
@@ -114,8 +116,9 @@ fn answer(tv: &Shared, head: &str, body: &str) -> (&'static str, String, Vec<u8>
     if line.starts_with("get /api/settings ") {
         let mut backgrounds = vec![json!({ "id": "midnight", "name": "Meia-noite" })];
         backgrounds.extend(tv.photos.iter().map(|id| json!({ "id": id, "name": "" })));
+        let widgets = tv.late.take().unwrap_or_else(|| tv.widgets.clone());
         let runtime = format!("Luma {} · abc\nexe: /x", tv.version);
-        return reply("200 OK", json!({ "runtime": runtime, "settings": tv.settings, "backgrounds": backgrounds, "widgets": tv.widgets }));
+        return reply("200 OK", json!({ "runtime": runtime, "settings": tv.settings, "backgrounds": backgrounds, "widgets": widgets }));
     }
     if line.starts_with("post /api/widgets ") {
         return change_widget(&mut tv, &serde_json::from_str(body).unwrap());
@@ -206,6 +209,7 @@ fn lua(tv: &mut Tv, command: &Value) -> Reply {
         },
         "save" => {
             tv.writes += 1;
+            tv.late = Some(tv.widgets.clone());
             let revision = format!("rev{:05}", tv.writes);
             let code = command["source"]["code"].as_str().unwrap();
             let name = code.split("name = \"").nth(1).unwrap().split('"').next().unwrap();
@@ -222,14 +226,14 @@ fn lua(tv: &mut Tv, command: &Value) -> Reply {
                 tv.widgets.push(row);
                 tv.sources.push((revision, command["source"].clone()));
             }
-            ok(json!({}))
+            ok(json!({ "widgets": tv.widgets }))
         }
         "delete" => {
             tv.writes += 1;
             let position = at(tv, "revision").unwrap();
             tv.sources.remove(position);
             tv.widgets.retain(|row| row["lua"]["revision"] != command["revision"]);
-            ok(json!({}))
+            ok(json!({ "widgets": tv.widgets }))
         }
         _ => refused("Reload the page."),
     }
@@ -280,6 +284,7 @@ impl Lab {
             refuse_writes: false,
             photos: vec![photo(1), photo(2)],
             widgets: home(),
+            late: None,
             sources: vec![],
             lose_reply: false,
         }));
