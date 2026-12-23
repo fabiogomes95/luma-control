@@ -5,9 +5,10 @@ use luma_control::core::{
     backup::State,
     glasshouse::Glasshouse,
     images::Crop,
-    luma::Rotation,
+    content::{DateItem, Show},
+    luma::{Rotation, Weather},
     secrets::{MemoryStore, Secret, SecretStore},
-    service::{Link, Ports, Service},
+    service::{Link, Ports, Service, Target},
 };
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
@@ -26,6 +27,9 @@ struct Tv {
     ignore_writes: bool,
     refuse_writes: bool,
     photos: Vec<String>,
+    widgets: Vec<Value>,
+    /// Fontes dos personalizados, por revisão.
+    sources: Vec<(String, Value)>,
     /// A foto entra, mas a resposta se perde.
     lose_reply: bool,
 }
@@ -78,6 +82,13 @@ fn answer(tv: &Shared, head: &str, body: &str) -> (&'static str, String, Vec<u8>
     if line.starts_with("get /api/strings ") {
         return reply("200 OK", json!({ "pairIntro": "Abra o pareamento" }));
     }
+    if line.starts_with("get /search/shows?q=silo ") {
+        return reply("200 OK", json!([{ "score": 1, "show": { "id": 5, "name": "Silo" } }]));
+    }
+    if line.starts_with("get /shows/") {
+        let episode = json!({ "season": 1, "number": 1, "airdate": "2030-01-02" });
+        return reply("200 OK", json!({ "status": "Running", "_embedded": { "nextepisode": episode } }));
+    }
     if line.starts_with("get /api/stats ") {
         return if head.contains(&format!("authorization: bearer {TOKEN}")) {
             reply("200 OK", json!({ "mem": { "total": 2_678_680, "avail": 819_200 } }))
@@ -104,7 +115,13 @@ fn answer(tv: &Shared, head: &str, body: &str) -> (&'static str, String, Vec<u8>
         let mut backgrounds = vec![json!({ "id": "midnight", "name": "Meia-noite" })];
         backgrounds.extend(tv.photos.iter().map(|id| json!({ "id": id, "name": "" })));
         let runtime = format!("Luma {} · abc\nexe: /x", tv.version);
-        return reply("200 OK", json!({ "runtime": runtime, "settings": tv.settings, "backgrounds": backgrounds }));
+        return reply("200 OK", json!({ "runtime": runtime, "settings": tv.settings, "backgrounds": backgrounds, "widgets": tv.widgets }));
+    }
+    if line.starts_with("post /api/widgets ") {
+        return change_widget(&mut tv, &serde_json::from_str(body).unwrap());
+    }
+    if line.starts_with("post /api/lua ") {
+        return lua(&mut tv, &serde_json::from_str(body).unwrap());
     }
     if line.starts_with("post /api/settings?") {
         tv.writes += 1;
@@ -146,6 +163,98 @@ fn answer(tv: &Shared, head: &str, body: &str) -> (&'static str, String, Vec<u8>
     reply("404 Not Found", json!({ "error": "Not found" }))
 }
 
+type Reply = (&'static str, String, Vec<u8>);
+
+fn change_widget(tv: &mut Tv, change: &Value) -> Reply {
+    tv.writes += 1;
+    if !tv.ignore_writes {
+        let row = tv.widgets.iter_mut().find(|row| row["widget"] == change["widget"]).unwrap();
+        match change["action"].as_str().unwrap() {
+            "remove" => row["present"] = false.into(),
+            "weather" => {
+                for key in ["unit", "style", "small", "show_location", "show_icon", "icons"] {
+                    row["weather"][key] = change[key].clone();
+                }
+            }
+            action => {
+                assert_eq!(row["present"], action == "move");
+                row["present"] = true.into();
+                row["column"] = change["column"].clone();
+                row["row"] = change["row"].clone();
+            }
+        }
+    }
+    ("200 OK", String::new(), b"{}".to_vec())
+}
+
+fn lua(tv: &mut Tv, command: &Value) -> Reply {
+    let ok = |value: Value| ("200 OK", String::new(), value.to_string().into_bytes());
+    let refused = |text| ("422 Unprocessable Content", String::new(), json!({ "error": text }).to_string().into_bytes());
+    let at = |tv: &Tv, key: &str| tv.sources.iter().position(|(r, _)| command[key] == r.as_str());
+    match command["action"].as_str().unwrap() {
+        "preview" => {
+            let source = &command["source"];
+            if source["code"].as_str().unwrap().contains("recusar") {
+                return refused("Erro no widget");
+            }
+            assert_eq!(source.get("feeds").is_some(), command["sample"] != "");
+            ok(json!({ "rows": [] }))
+        }
+        "read" => match at(tv, "revision") {
+            Some(position) => ok(json!({ "source": tv.sources[position].1 })),
+            None => refused("Reload the page."),
+        },
+        "save" => {
+            tv.writes += 1;
+            let revision = format!("rev{:05}", tv.writes);
+            let code = command["source"]["code"].as_str().unwrap();
+            let name = code.split("name = \"").nth(1).unwrap().split('"').next().unwrap();
+            let lua = json!({ "name": name, "revision": revision });
+            if let Some(position) = at(tv, "previous") {
+                let old = json!(tv.sources[position].0);
+                let row = tv.widgets.iter_mut().find(|row| row["lua"]["revision"] == old).unwrap();
+                row["lua"] = lua;
+                tv.sources[position] = (revision, command["source"].clone());
+            } else {
+                assert!(command["previous"].is_null());
+                let mut row = row(json!({ "lua": 40 + tv.writes }), [4, 3, 2, 1], true);
+                row["lua"] = lua;
+                tv.widgets.push(row);
+                tv.sources.push((revision, command["source"].clone()));
+            }
+            ok(json!({}))
+        }
+        "delete" => {
+            tv.writes += 1;
+            let position = at(tv, "revision").unwrap();
+            tv.sources.remove(position);
+            tv.widgets.retain(|row| row["lua"]["revision"] != command["revision"]);
+            ok(json!({}))
+        }
+        _ => refused("Reload the page."),
+    }
+}
+
+fn row(widget: Value, [column, row, width, height]: [u8; 4], present: bool) -> Value {
+    json!({
+        "widget": widget, "lua": null, "number": 1, "present": present,
+        "column": column, "row": row, "width": width, "height": height, "weather": null, "market": null,
+    })
+}
+
+fn home() -> Vec<Value> {
+    let mut weather = row(json!("weather"), [0, 1, 2, 1], true);
+    weather["weather"] = json!({
+        "unit": "celsius", "style": "one_line", "small": false, "show_location": true,
+        "show_icon": true, "icons": "kuankuan", "location": { "name": "lugar-privado" },
+    });
+    vec![
+        row(json!("greeting"), [0, 0, 4, 1], true),
+        weather,
+        row(json!({ "extra_weather": 0 }), [0, 0, 2, 2], false),
+    ]
+}
+
 fn photo(n: usize) -> String {
     format!("custom-{n:032x}")
 }
@@ -170,6 +279,8 @@ impl Lab {
             ignore_writes: false,
             refuse_writes: false,
             photos: vec![photo(1), photo(2)],
+            widgets: home(),
+            sources: vec![],
             lose_reply: false,
         }));
         let port = serve(tv.clone()).await;
@@ -216,7 +327,7 @@ impl Lab {
 
 fn open(directory: &tempfile::TempDir, secrets: &Arc<MemoryStore>, port: u16) -> Service {
     let path = directory.path();
-    let ports = Ports { luma: port, glasshouse: port };
+    let ports = Ports { luma: port, glasshouse: port, tvmaze: format!("http://127.0.0.1:{port}") };
     Service::new(path.join("config"), path.join("data"), secrets.clone(), ports)
 }
 
@@ -447,9 +558,123 @@ async fn luma_fechado_nao_e_tv_desligada() {
     let lab = Lab::paired().await;
     lab.service.set_glasshouse_token(TOKEN).await.unwrap();
     let path = lab.directory.path();
-    let ports = Ports { luma: 9, glasshouse: lab.port };
+    let ports = Ports { luma: 9, glasshouse: lab.port, tvmaze: String::new() };
     let closed = Service::new(path.join("config"), path.join("data"), lab.secrets.clone(), ports);
     let status = closed.status().await.unwrap();
     assert_eq!(status.link, Link::LumaClosed);
     assert!(matches!(status.glasshouse, Some(Glasshouse::Ready { .. })));
+}
+
+fn place(lab: &Lab, position: usize) -> (bool, u64, u64) {
+    let tv = lab.tv.lock().unwrap();
+    let row = &tv.widgets[position];
+    (row["present"] == true, row["column"].as_u64().unwrap(), row["row"].as_u64().unwrap())
+}
+
+#[tokio::test]
+async fn move_liga_desliga_e_desfaz_widgets() {
+    let lab = Lab::paired().await;
+    let undo = || async { lab.service.undo(lab.service.history()[0].id, false, false).await };
+    lab.service.arrange_widget(json!("weather"), Target::At { column: 4, row: 3 }, false).await.unwrap();
+    assert_eq!(place(&lab, 1), (true, 4, 3));
+    undo().await.unwrap();
+    assert_eq!(place(&lab, 1), (true, 0, 1));
+    lab.service.arrange_widget(json!("greeting"), Target::Hidden, false).await.unwrap();
+    undo().await.unwrap();
+    assert_eq!(place(&lab, 0), (true, 0, 0));
+    // O lugar guardado está ocupado: vai para o primeiro livre.
+    lab.service.arrange_widget(json!({ "extra_weather": 0 }), Target::Anywhere, false).await.unwrap();
+    assert_eq!(place(&lab, 2), (true, 4, 0));
+    undo().await.unwrap();
+    assert!(!place(&lab, 2).0);
+}
+
+#[tokio::test]
+async fn widget_que_nao_cabe_nem_chega_a_tv() {
+    let lab = Lab::paired().await;
+    for (column, row) in [(3, 0), (5, 3), (255, 255)] {
+        let result = lab.service.arrange_widget(json!("weather"), Target::At { column, row }, false).await;
+        assert!(matches!(result, Err(Error::Invalid(_))), "{column},{row}");
+    }
+    assert_eq!(lab.tv.lock().unwrap().writes, 0);
+    lab.tv.lock().unwrap().ignore_writes = true;
+    let result = lab.service.arrange_widget(json!("greeting"), Target::Hidden, false).await;
+    assert!(matches!(result, Err(Error::NotApplied)));
+    assert_eq!(lab.service.history()[0].state, State::Pending);
+}
+
+#[tokio::test]
+async fn muda_a_aparencia_do_clima_sem_guardar_o_local() {
+    let lab = Lab::paired().await;
+    let widget = lab.service.widgets().await.unwrap()[1].clone();
+    let weather = Weather { unit: "fahrenheit".into(), ..widget.weather.unwrap() };
+    lab.service.set_weather(widget.id, weather, false).await.unwrap();
+    assert_eq!(lab.tv.lock().unwrap().widgets[1]["weather"]["unit"], "fahrenheit");
+    lab.service.undo(lab.service.history()[0].id, false, false).await.unwrap();
+    assert_eq!(lab.tv.lock().unwrap().widgets[1]["weather"]["unit"], "celsius");
+    for file in lab.files() {
+        assert!(!std::fs::read_to_string(file).unwrap().contains("lugar-privado"));
+    }
+}
+
+fn date(name: &str) -> DateItem {
+    DateItem { name: name.into(), date: "2030-02-05".into(), yearly: false }
+}
+
+#[tokio::test]
+async fn cria_edita_e_desfaz_as_datas() {
+    let lab = Lab::paired().await;
+    assert_eq!(lab.service.dates().await.unwrap().revision, None);
+    lab.service.save_dates(vec![date("Viagem")], None, false, false).await.unwrap();
+    let first = lab.service.dates().await.unwrap();
+    assert!(first.shown && !first.foreign && first.items == [date("Viagem")]);
+    lab.service.save_dates(vec![date("Viagem"), date("Show")], first.revision.clone(), false, false).await.unwrap();
+    let stale = lab.service.save_dates(vec![], first.revision, false, false).await;
+    assert!(matches!(stale, Err(Error::Conflict)));
+    lab.service.undo(lab.service.history()[0].id, false, false).await.unwrap();
+    assert_eq!(lab.service.dates().await.unwrap().items, [date("Viagem")]);
+    // O registro mais antigo é a criação: desfazer apaga o widget.
+    let oldest = lab.service.history()[1].id;
+    lab.service.undo(oldest, false, false).await.unwrap();
+    assert!(lab.tv.lock().unwrap().sources.is_empty());
+}
+
+#[tokio::test]
+async fn substitui_e_devolve_o_widget_feito_fora_do_app() {
+    let lab = Lab::paired().await;
+    let old = json!({ "code": "return { name = \"Próximas datas\" }", "url": "", "lan": false, "settings": "{}" });
+    {
+        let mut tv = lab.tv.lock().unwrap();
+        let mut row = row(json!({ "lua": 0 }), [0, 2, 2, 1], true);
+        row["lua"] = json!({ "name": "Próximas datas", "revision": "antiga00" });
+        tv.widgets.push(row);
+        tv.sources.push(("antiga00".into(), old.clone()));
+    }
+    let content = lab.service.dates().await.unwrap();
+    assert!(content.foreign && content.items.is_empty());
+    lab.service.save_dates(vec![date("Viagem")], content.revision, false, false).await.unwrap();
+    assert_eq!(lab.tv.lock().unwrap().sources.len(), 1);
+    lab.service.undo(lab.service.history()[0].id, false, false).await.unwrap();
+    assert_eq!(lab.tv.lock().unwrap().sources[0].1, old);
+    lab.tv.lock().unwrap().sources[0].1["url"] = "http://10.0.0.9/?k=segredo".into();
+    let revision = lab.service.dates().await.unwrap().revision;
+    let result = lab.service.save_dates(vec![], revision, false, false).await;
+    assert!(matches!(result, Err(Error::Invalid(_))));
+}
+
+#[tokio::test]
+async fn series_sao_testadas_com_dados_reais_antes_de_salvar() {
+    let lab = Lab::paired().await;
+    let found = lab.service.search_shows("silo").await.unwrap();
+    assert_eq!((found[0].id, found[0].name.as_str()), (5, "Silo"));
+    assert_eq!(lab.service.next_episode(5).await.unwrap().date.as_deref(), Some("2030-01-02"));
+    let show = |name: &str| Show { id: 5, name: name.into() };
+    let refused = lab.service.save_shows(vec![show("recusar")], None, false, false).await;
+    assert!(matches!(refused, Err(Error::Refused(_))));
+    assert_eq!(lab.tv.lock().unwrap().writes, 0);
+    assert!(lab.service.history().is_empty());
+    lab.service.save_shows(vec![show("Silo")], None, false, false).await.unwrap();
+    assert_eq!(lab.service.shows().await.unwrap().items, [show("Silo")]);
+    let url = lab.tv.lock().unwrap().sources[0].1["feeds"]["show5"]["url"].clone();
+    assert_eq!(url, "https://api.tvmaze.com/shows/5?embed=nextepisode");
 }

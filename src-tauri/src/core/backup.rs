@@ -1,5 +1,10 @@
 //! Histórico das mudanças. Cada entrada guarda o estado anterior antes de a TV ser alterada.
-use super::{Error, Result, config::write_private, luma::Rotation};
+use super::{
+    Error, Result,
+    config::write_private,
+    content::Topic,
+    luma::{Place, Rotation, Weather},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{
@@ -19,7 +24,7 @@ pub enum State {
     Undone,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Change {
     Rotation { before: Rotation, after: Rotation },
@@ -28,6 +33,10 @@ pub enum Change {
     /// As fotos ficam em `originals`, com os mesmos ids.
     BackgroundsRemoved { ids: Vec<String> },
     Greeting { before: String, after: String },
+    WidgetPlaced { widget: Value, name: Option<String>, before: Place, after: Place },
+    WidgetWeather { widget: Value, before: Weather, after: Weather },
+    /// `before` é `None` quando o widget não existia.
+    Content { topic: Topic, before: Option<Value>, after: Value },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

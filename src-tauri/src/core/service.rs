@@ -1,4 +1,7 @@
 //! O que a interface pode pedir. Gravações passam uma de cada vez.
+mod widgets;
+
+pub use widgets::{Content, Target};
 use super::{
     Error, Result,
     apps::{self, Closable, Freed},
@@ -11,8 +14,10 @@ use super::{
     originals::Originals,
     secrets::{Secret, SecretStore},
     ssh::{self, SshState},
+    tvmaze,
 };
 use serde::Serialize;
+use widgets::Undo;
 use image::RgbImage;
 use std::{
     collections::HashMap,
@@ -31,11 +36,13 @@ const GREETING: usize = 24;
 pub struct Ports {
     pub luma: u16,
     pub glasshouse: u16,
+    /// Endereço do catálogo de séries.
+    pub tvmaze: String,
 }
 
 impl Default for Ports {
     fn default() -> Self {
-        Self { luma: luma::PORT, glasshouse: glasshouse::PORT }
+        Self { luma: luma::PORT, glasshouse: glasshouse::PORT, tvmaze: tvmaze::API.into() }
     }
 }
 
@@ -431,6 +438,18 @@ impl Service {
                     self.history.save(&entry)?;
                     write_greeting(&client, &device, snapshot, &before).await?;
                 }
+            }
+            Change::WidgetPlaced { widget, before, after, .. } => {
+                let undo = Undo { client: &client, device: &device, snapshot: &snapshot, entry: &entry, force };
+                self.undo_place(undo, &widget, before, after).await?;
+            }
+            Change::WidgetWeather { widget, before, after } => {
+                let undo = Undo { client: &client, device: &device, snapshot: &snapshot, entry: &entry, force };
+                self.undo_weather(undo, &widget, &before, &after).await?;
+            }
+            Change::Content { topic, before, after } => {
+                let undo = Undo { client: &client, device: &device, snapshot: &snapshot, entry: &entry, force };
+                self.undo_content(undo, topic, before.as_ref(), &after).await?;
             }
         }
         self.finish(&mut entry, State::Undone)

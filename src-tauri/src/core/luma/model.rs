@@ -1,4 +1,4 @@
-use super::TESTED;
+use super::{TESTED, Widget};
 use crate::core::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -61,6 +61,7 @@ pub struct Snapshot {
     pub settings: Map<String, Value>,
     pub version: Version,
     pub backgrounds: Vec<Background>,
+    pub widgets: Vec<Widget>,
 }
 
 impl Snapshot {
@@ -79,8 +80,12 @@ impl Snapshot {
             Some(list) => serde_json::from_value(list).map_err(|_| Error::Format)?,
             None => vec![],
         };
+        let widgets = match body.get_mut("widgets").map(Value::take) {
+            Some(list) => Widget::list(list)?,
+            None => vec![],
+        };
         let tested = TESTED.contains(&number.as_str());
-        Ok(Self { settings, version: Version { number, tested }, backgrounds })
+        Ok(Self { settings, version: Version { number, tested }, backgrounds, widgets })
     }
 
     /// O nome que vem depois de "Bom dia". Vazio: saudação sem nome.
@@ -90,6 +95,10 @@ impl Snapshot {
 
     pub fn current_background(&self) -> Result<&str> {
         self.settings.get("background").and_then(Value::as_str).ok_or(Error::Format)
+    }
+
+    pub fn widget(&self, id: &Value) -> Result<&Widget> {
+        self.widgets.iter().find(|widget| widget.id == *id).ok_or(Error::Conflict)
     }
 
     pub fn has_background(&self, id: &str) -> bool {

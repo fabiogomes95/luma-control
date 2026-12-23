@@ -23,6 +23,8 @@ pub enum Error {
     Conflict,
     #[error("A TV não confirmou a mudança.")]
     NotApplied,
+    #[error("O TVmaze não respondeu. Confira a internet e tente de novo.")]
+    Search,
     #[error("O SSH da TV não respondeu.")]
     Ssh,
     #[error("O chaveiro do sistema não está disponível.")]
@@ -47,6 +49,7 @@ impl Error {
             Self::Untested(_) => "untested",
             Self::Conflict => "conflict",
             Self::NotApplied => "not_applied",
+            Self::Search => "search",
             Self::Ssh => "ssh",
             Self::Secrets => "secrets",
             Self::Backup => "backup",

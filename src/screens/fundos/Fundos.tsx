@@ -1,14 +1,15 @@
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
-import { ImagePlus, Trash2, Undo2 } from 'lucide-react';
+import { ImagePlus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Confirm } from '../../components/Confirm';
 import { Icon } from '../../components/Icon';
 import { Notice } from '../../components/Notice';
+import { Resultado } from '../../components/Resultado';
 import { Rodizio } from '../../components/Rodizio';
 import { asError, core, type Crop, type Status, type Wallpaper } from '../../lib/core';
+import { useAction } from '../../lib/useAction';
 import { usePolling } from '../../lib/usePolling';
-import { useWriter } from '../../lib/useWriter';
 import { Miniatura } from './Miniatura';
 import { centered, Recorte } from './Recorte';
 
@@ -19,12 +20,11 @@ type Props = { status: Status; refresh: () => Promise<void> };
 export function Fundos({ status, refresh }: Props) {
   const online = status.link === 'online';
   const { data: gallery, error, refresh: reload } = usePolling(core.gallery, 20000);
-  const { busy, message, setMessage, question, setQuestion, write } = useWriter(() => Promise.all([refresh(), reload()]));
+  const action = useAction(() => Promise.all([refresh(), reload()]));
+  const { busy, setMessage, question, setQuestion, run } = action;
   const [queue, setQueue] = useState<string[]>([]);
   const [total, setTotal] = useState(0);
   const [hovering, setHovering] = useState(false);
-  const [activity, setActivity] = useState('');
-  const [last, setLast] = useState<{ id: number; text: string } | null>(null);
   const [copy, setCopy] = useState<'idle' | 'running' | 'failed'>('idle');
 
   function add(paths: string[]) {
@@ -68,18 +68,6 @@ export function Fundos({ status, refresh }: Props) {
   useEffect(() => {
     if (online && missing > 0 && copy === 'idle') void makeCopies();
   }, [online, missing]);
-
-  async function run(doing: string, done: string, send: (untested: boolean) => Promise<void>) {
-    setActivity(doing);
-    setLast(null);
-    const ok = await write(async (_, untested) => {
-      await send(untested);
-      const entry = (await core.history())[0];
-      if (entry) setLast({ id: entry.id, text: done });
-    });
-    setActivity('');
-    return ok;
-  }
 
   function next() {
     setQueue((current) => {
@@ -145,12 +133,7 @@ export function Fundos({ status, refresh }: Props) {
           <button className="button primary" disabled={locked} onClick={() => void choose()}><Icon of={ImagePlus} /> Adicionar imagens</button>
         </div>
       </header>
-      <div className="outcome" role="status">
-        {message ? <p className="error">{message}</p>
-          : activity ? <p className="muted">{activity}</p>
-          : last ? <><p>{last.text}</p><button className="button quiet" disabled={locked} onClick={() => { const { id } = last; setLast(null); void write((force, untested) => core.undo(id, force, untested)); }}><Icon of={Undo2} /> Desfazer</button></>
-          : <p className="muted">{hovering ? 'Solte as imagens para recortar.' : 'Arraste imagens para cá ou use o botão.'}</p>}
-      </div>
+      <Resultado action={action} disabled={locked} idle={hovering ? 'Solte as imagens para recortar.' : 'Arraste imagens para cá ou use o botão.'} />
       {(!online || copy === 'failed' || (error && !gallery)) && (
         <div className="notices">
           {!online && <Notice>{status.link === 'luma_closed' ? 'O Luma não está aberto. Ligue a TV ou aperte Home no controle para mudar os fundos.' : 'A TV está fora do ar. A galeria volta a responder quando ela ligar.'}</Notice>}

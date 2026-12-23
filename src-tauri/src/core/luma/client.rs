@@ -119,6 +119,16 @@ impl LumaClient {
         Ok(())
     }
 
+    /// A TV ignora em silêncio um pedido que não cabe na tela: confira depois.
+    pub async fn change_widget(&self, device: &str, change: &Value) -> Result<()> {
+        checked(auth(self.post("/api/widgets").json(change), device).send().await?).await?;
+        Ok(())
+    }
+
+    pub async fn lua(&self, device: &str, command: &Value) -> Result<Value> {
+        parse(checked(auth(self.post("/api/lua").json(command), device).send().await?).await?).await
+    }
+
     fn post(&self, route: &str) -> RequestBuilder {
         self.http.post(format!("{}{route}", self.base)).header("X-Luma-Request", "1")
     }

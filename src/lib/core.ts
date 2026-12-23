@@ -13,6 +13,25 @@ export type Status = {
   greeting: string | null;
   glasshouse: Glasshouse | null;
 };
+export type Place = { present: boolean; column: number; row: number };
+export type Weather = { unit: string; style: string; small: boolean; show_location: boolean; show_icon: boolean; icons: string };
+export type WidgetId = string | Record<string, number>;
+export type Widget = {
+  id: WidgetId;
+  name: string | null;
+  revision: string | null;
+  number: number;
+  width: number;
+  height: number;
+  place: Place;
+  weather: Weather | null;
+};
+export type Target = { to: 'at'; column: number; row: number } | { to: 'anywhere' } | { to: 'hidden' };
+export type DateItem = { name: string; date: string; yearly: boolean };
+export type Show = { id: number; name: string };
+export type Content<T> = { items: T[]; revision: string | null; foreign: boolean; shown: boolean };
+export type FoundShow = { id: number; name: string; year: string | null; channel: string | null; ended: boolean };
+export type Episode = { date: string | null; season: number | null; number: number | null; ended: boolean };
 export type Preview = { key: string; on_screen: boolean; jpeg: string };
 export type HistoryEntry = {
   id: number;
@@ -22,7 +41,10 @@ export type HistoryEntry = {
     | { kind: 'rotation'; before: Rotation; after: Rotation }
     | { kind: 'background_added' }
     | { kind: 'backgrounds_removed'; ids: string[] }
-    | { kind: 'greeting'; before: string; after: string };
+    | { kind: 'greeting'; before: string; after: string }
+    | { kind: 'widget_placed'; widget: WidgetId; name: string | null; before: Place; after: Place }
+    | { kind: 'widget_weather'; widget: WidgetId }
+    | { kind: 'content'; topic: 'dates' | 'series'; before: unknown };
 };
 export type Wallpaper = { id: string; name: string; current: boolean; removable: boolean; black: number | null };
 export type Gallery = { items: Wallpaper[]; photos: number; limit: number; missing_copies: number };
@@ -65,6 +87,19 @@ export const core = {
     invoke<void>('set_greeting', { name, acceptUntested }),
   closableApps: () => invoke<Closable>('closable_apps'),
   closeApps: (ids: string[]) => invoke<Freed>('close_apps', { ids }),
+  widgets: () => invoke<Widget[]>('widgets'),
+  arrangeWidget: (widget: WidgetId, target: Target, acceptUntested: boolean) =>
+    invoke<void>('arrange_widget', { widget, target, acceptUntested }),
+  setWeather: (widget: WidgetId, weather: Weather, acceptUntested: boolean) =>
+    invoke<void>('set_weather', { widget, weather, acceptUntested }),
+  dates: () => invoke<Content<DateItem>>('dates'),
+  saveDates: (items: DateItem[], revision: string | null, force: boolean, acceptUntested: boolean) =>
+    invoke<void>('save_dates', { items, revision, force, acceptUntested }),
+  shows: () => invoke<Content<Show>>('shows'),
+  saveShows: (items: Show[], revision: string | null, force: boolean, acceptUntested: boolean) =>
+    invoke<void>('save_shows', { items, revision, force, acceptUntested }),
+  searchShows: (text: string) => invoke<FoundShow[]>('search_shows', { text }),
+  nextEpisode: (id: number) => invoke<Episode>('next_episode', { id }),
   undo: (id: number, force: boolean, acceptUntested: boolean) =>
     invoke<void>('undo', { id, force, acceptUntested }),
 };

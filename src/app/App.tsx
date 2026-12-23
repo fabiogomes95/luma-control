@@ -1,12 +1,15 @@
-import { House, Images } from 'lucide-react';
+import { CalendarDays, House, Images, LayoutGrid, Tv } from 'lucide-react';
 import { useState } from 'react';
 import { Icon } from '../components/Icon';
 import { Notice } from '../components/Notice';
 import { core, type Link } from '../lib/core';
 import { usePolling } from '../lib/usePolling';
+import { Datas } from '../screens/datas/Datas';
 import { Fundos } from '../screens/fundos/Fundos';
 import { Inicio } from '../screens/inicio/Inicio';
 import { Pareamento } from '../screens/pareamento/Pareamento';
+import { Series } from '../screens/series/Series';
+import { Widgets } from '../screens/widgets/Widgets';
 
 const LINK: Record<Link, { label: string; tone: string }> = {
   online: { label: 'TV conectada', tone: 'ok' },
@@ -19,6 +22,9 @@ const LINK: Record<Link, { label: string; tone: string }> = {
 const SCREENS = [
   { id: 'inicio', label: 'Início', icon: House, view: Inicio },
   { id: 'fundos', label: 'Fundos', icon: Images, view: Fundos },
+  { id: 'widgets', label: 'Widgets', icon: LayoutGrid, view: Widgets },
+  { id: 'datas', label: 'Datas', icon: CalendarDays, view: Datas },
+  { id: 'series', label: 'Séries', icon: Tv, view: Series },
 ] as const;
 
 export function App() {

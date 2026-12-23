@@ -3,13 +3,16 @@ use crate::core::{
     Result,
     apps::{Closable, Freed},
     backup::Summary,
+    content::{DateItem, Show},
     images::{Crop, Measured},
-    luma::Rotation,
-    service::{Gallery, Service, Status},
+    luma::{Rotation, Weather, Widget},
+    service::{Content, Gallery, Service, Status, Target},
     ssh::SshState,
+    tvmaze::{Episode, Found},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Serialize;
+use serde_json::Value;
 use std::{net::Ipv4Addr, path::PathBuf};
 use tauri::State;
 
@@ -141,4 +144,71 @@ pub async fn closable_apps(core: Core<'_>) -> Result<Closable> {
 #[tauri::command]
 pub async fn close_apps(core: Core<'_>, ids: Vec<String>) -> Result<Freed> {
     core.close_apps(&ids).await
+}
+
+#[tauri::command]
+pub async fn widgets(core: Core<'_>) -> Result<Vec<Widget>> {
+    core.widgets().await
+}
+
+#[tauri::command]
+pub async fn arrange_widget(
+    core: Core<'_>,
+    widget: Value,
+    target: Target,
+    accept_untested: bool,
+) -> Result<()> {
+    core.arrange_widget(widget, target, accept_untested).await
+}
+
+#[tauri::command]
+pub async fn set_weather(
+    core: Core<'_>,
+    widget: Value,
+    weather: Weather,
+    accept_untested: bool,
+) -> Result<()> {
+    core.set_weather(widget, weather, accept_untested).await
+}
+
+#[tauri::command]
+pub async fn dates(core: Core<'_>) -> Result<Content<DateItem>> {
+    core.dates().await
+}
+
+#[tauri::command]
+pub async fn save_dates(
+    core: Core<'_>,
+    items: Vec<DateItem>,
+    revision: Option<String>,
+    force: bool,
+    accept_untested: bool,
+) -> Result<()> {
+    core.save_dates(items, revision, force, accept_untested).await
+}
+
+#[tauri::command]
+pub async fn shows(core: Core<'_>) -> Result<Content<Show>> {
+    core.shows().await
+}
+
+#[tauri::command]
+pub async fn save_shows(
+    core: Core<'_>,
+    items: Vec<Show>,
+    revision: Option<String>,
+    force: bool,
+    accept_untested: bool,
+) -> Result<()> {
+    core.save_shows(items, revision, force, accept_untested).await
+}
+
+#[tauri::command]
+pub async fn search_shows(core: Core<'_>, text: String) -> Result<Vec<Found>> {
+    core.search_shows(&text).await
+}
+
+#[tauri::command]
+pub async fn next_episode(core: Core<'_>, id: u32) -> Result<Episode> {
+    core.next_episode(id).await
 }

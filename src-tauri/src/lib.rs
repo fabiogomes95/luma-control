@@ -48,6 +48,15 @@ pub fn run() -> tauri::Result<()> {
             commands::set_greeting,
             commands::closable_apps,
             commands::close_apps,
+            commands::widgets,
+            commands::arrange_widget,
+            commands::set_weather,
+            commands::dates,
+            commands::save_dates,
+            commands::shows,
+            commands::save_shows,
+            commands::search_shows,
+            commands::next_episode,
         ])
         .run(tauri::generate_context!())
 }

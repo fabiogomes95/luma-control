@@ -110,3 +110,22 @@ dialog.wide { width: min(760px, 92vw); }
 .checks { margin-top: 12px; padding: 0; list-style: none; }
 .checks label { display: flex; align-items: center; gap: 10px; height: 32px; cursor: pointer; }
 .checks input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+.grow { flex: 1; min-width: 0; }
+.narrow { max-width: 768px; margin: 0 auto; }
+.rows { padding: 0; list-style: none; }
+.rows li { display: flex; align-items: center; gap: 12px; min-height: 42px; border-top: 1px solid var(--line); }
+.check { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.check input, .switch input { accent-color: var(--accent); width: 16px; height: 16px; }
+.inline select, .inline input[type='date'] { width: auto; }
+.adder { margin-bottom: 20px; }
+.finder { margin: 28px 0 12px; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 28px; align-items: start; }
+.grid { display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr)); gap: 6px; aspect-ratio: 16 / 9; }
+.grid i { border: 1px dashed var(--line); border-radius: var(--radius); }
+.grid .landing { border: 2px solid var(--accent); border-radius: var(--radius); }
+.tile { padding: 8px; overflow: hidden; background: var(--surface-raised); border: 1px solid var(--line-strong); border-radius: var(--radius); cursor: grab; text-overflow: ellipsis; }
+.tile[aria-pressed='true'] { border-color: var(--accent); }
+.options { margin-top: 24px; }
+.options h2 { margin-bottom: 8px; }
+.options .inline { flex-wrap: wrap; gap: 12px; }
