@@ -11,34 +11,46 @@ export function useWriter(after: () => Promise<unknown>) {
   const [message, setMessage] = useState('');
   const [question, setQuestion] = useState<Question | null>(null);
 
+  /** Só termina depois da resposta à pergunta: quem chamou sabe se gravou de verdade. */
   async function write(send: Send, force = false, untested = false): Promise<boolean> {
     setBusy(true);
     setMessage('');
     let done = false;
+    let ask: { title: string; text: string; action: string; force: boolean; untested: boolean } | null = null;
     try {
       await send(force, untested);
       done = true;
     } catch (failure) {
       const error = asError(failure);
       if (error.code === 'untested') {
-        setQuestion({
+        ask = {
           title: 'Versão do Luma não testada',
           text: `${error.message} O formato pode ter mudado. A cópia de segurança é feita antes.`,
           action: 'Gravar mesmo assim',
-          onAccept: () => void write(send, force, true),
-        });
+          force,
+          untested: true,
+        };
       } else if (error.code === 'conflict') {
-        setQuestion({
+        ask = {
           title: 'Isto mudou na TV',
           text: 'Alguém alterou este item depois. Continuar agora descarta essa alteração.',
           action: 'Continuar',
-          onAccept: () => void write(send, true, untested),
-        });
+          force: true,
+          untested,
+        };
       } else setMessage(error.message);
     }
     await after();
     setBusy(false);
-    return done;
+    if (!ask) return done;
+    const { title, text, action, ...next } = ask;
+    return new Promise((resolve) => setQuestion({
+      title,
+      text,
+      action,
+      onAccept: () => resolve(write(send, next.force, next.untested)),
+      onCancel: () => resolve(false),
+    }));
   }
 
   return { busy, message, setMessage, question, setQuestion, write };

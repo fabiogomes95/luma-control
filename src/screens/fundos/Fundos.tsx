@@ -97,7 +97,7 @@ export function Fundos({ status, refresh }: Props) {
 
   function askRemoveAll(items: Wallpaper[]) {
     setQuestion({
-      title: `Remover ${items.length} fundos da TV?`,
+      title: items.length === 1 ? 'Remover 1 fundo da TV?' : `Remover ${items.length} fundos da TV?`,
       text: 'Todas as suas imagens saem da galeria. As cópias ficam neste computador, e um Desfazer traz todas de volta.',
       action: 'Remover todos',
       onAccept: () => void run('Removendo os fundos.', 'Fundos removidos.', (untested) => core.removeBackgrounds(items.map((item) => item.id), untested)),
@@ -142,7 +142,7 @@ export function Fundos({ status, refresh }: Props) {
           {!online && <Notice>{status.link === 'luma_closed' ? 'O Luma não está aberto. Ligue a TV ou aperte Home no controle para mudar os fundos.' : 'A TV está fora do ar. A galeria volta a responder quando ela ligar.'}</Notice>}
           {online && copy === 'failed' && (
             <Notice action={<button className="button" onClick={() => void makeCopies()}>Tentar de novo</button>}>
-              Faltam cópias de {missing} fundos porque o SSH da TV não respondeu. Sem a cópia, o app não remove.
+              {missing === 1 ? 'Falta a cópia de 1 fundo' : `Faltam cópias de ${missing} fundos`} porque o SSH da TV não respondeu. Sem a cópia, o app não remove.
             </Notice>
           )}
           {online && error && !gallery && <Notice action={<button className="button" onClick={() => void reload()}>Tentar de novo</button>}>{error.message}</Notice>}
@@ -156,7 +156,7 @@ export function Fundos({ status, refresh }: Props) {
       {gallery?.items.some((item) => !item.removable) && (
         <p className="footnote muted">O fundo padrão só sai pela TV: Ajustes, Plano de fundo, segure OK sobre ele e apague.</p>
       )}
-      {current && !busy && !question && (
+      {current && online && !busy && !question && (
         <Recorte key={`${current}-${queue.length}`} path={current} position={total > 1 ? `, ${total - queue.length + 1} de ${total}` : ''} onSend={(crop) => void send(current, crop)} onSendAll={() => void sendAll()} onSkip={next} />
       )}
       {question && <Confirm question={question} onClose={() => setQuestion(null)} />}

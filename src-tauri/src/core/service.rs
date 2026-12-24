@@ -24,6 +24,7 @@ use std::{
     net::{Ipv4Addr, SocketAddr},
     path::{Path, PathBuf},
     sync::Arc,
+    time::SystemTime,
 };
 use tokio::sync::{Mutex, RwLock};
 
@@ -88,6 +89,9 @@ pub struct Gallery {
     pub missing_copies: usize,
 }
 
+/// Caminho, data do arquivo e a imagem já decodificada.
+type OpenedImage = (PathBuf, Option<SystemTime>, Arc<RgbImage>);
+
 pub struct Service {
     config_path: PathBuf,
     config: RwLock<Config>,
@@ -96,7 +100,7 @@ pub struct Service {
     /// Preto já medido, por id. Uma foto nunca muda com o mesmo id.
     measured: Mutex<HashMap<String, u8>>,
     /// A última imagem aberta para recorte, para não decodificar a cada ajuste.
-    opened: Mutex<Option<(PathBuf, Arc<RgbImage>)>>,
+    opened: Mutex<Option<OpenedImage>>,
     secrets: Arc<dyn SecretStore>,
     ports: Ports,
     writing: Mutex<()>,
@@ -279,12 +283,16 @@ impl Service {
     pub async fn copy_originals(&self) -> Result<()> {
         let host = self.host().await?;
         let (client, device) = self.paired().await?;
+        let mut result = Ok(());
         for background in client.snapshot(&device).await?.backgrounds {
             if luma::is_photo(&background.id) {
-                self.originals.fetch(host, &background.id).await?;
+                // Uma foto que falha não pode impedir a cópia das seguintes.
+                if let Err(error) = self.originals.fetch(host, &background.id).await {
+                    result = Err(error);
+                }
             }
         }
-        Ok(())
+        result
     }
 
     pub async fn open_image(&self, path: &Path) -> Result<Opened> {
@@ -473,13 +481,17 @@ impl Service {
     }
 
     async fn image(&self, path: &Path) -> Result<Arc<RgbImage>> {
+        // A data entra na conta: a mesma imagem pode ter sido editada e salva por cima.
+        let modified = tokio::fs::metadata(path).await.ok().and_then(|file| file.modified().ok());
         let mut opened = self.opened.lock().await;
-        if let Some((_, image)) = opened.as_ref().filter(|(known, _)| known == path) {
+        if let Some((.., image)) =
+            opened.as_ref().filter(|(known, at, _)| known == path && *at == modified)
+        {
             return Ok(image.clone());
         }
         let source = path.to_owned();
         let image = Arc::new(blocking(move || images::load(&source)).await?);
-        *opened = Some((path.to_owned(), image.clone()));
+        *opened = Some((path.to_owned(), modified, image.clone()));
         Ok(image)
     }
 

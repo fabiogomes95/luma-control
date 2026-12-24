@@ -36,7 +36,7 @@ export function LiberarRam({ disabled, onDone }: Props) {
     setApps(null);
     const freed = await core.closeApps(ids);
     const count = freed.closed === 1 ? '1 app fechado' : `${freed.closed} apps fechados`;
-    const left = freed.remaining ? ` ${freed.remaining} não fechou.` : '';
+    const left = freed.remaining ? ` ${freed.remaining} não ${freed.remaining === 1 ? 'fechou' : 'fecharam'}.` : '';
     setResult(`${count}: de ${formatNumber(freed.before_mb)} para ${formatNumber(freed.after_mb)} MB livres.${left}`);
     onDone();
   });

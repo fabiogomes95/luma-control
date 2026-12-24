@@ -30,7 +30,8 @@ impl Originals {
 
     /// Exceção aprovada ao uso de SSH: só lê o arquivo.
     pub async fn fetch(&self, host: Ipv4Addr, id: &str) -> Result<()> {
-        if self.has(id) {
+        // Ler de verdade: um arquivo estragado não serve para desfazer uma remoção.
+        if self.get(id).is_some() {
             return Ok(());
         }
         if !luma::is_photo(id) {

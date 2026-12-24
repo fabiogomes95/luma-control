@@ -91,9 +91,9 @@ impl Widget {
             && row.checked_add(self.height).is_some_and(|end| end <= ROWS);
         inside
             && !others.iter().filter(|other| other.place.present && other.id != self.id).any(|other| {
-                column < other.place.column + other.width
+                column < other.place.column.saturating_add(other.width)
                     && other.place.column < column + self.width
-                    && row < other.place.row + other.height
+                    && row < other.place.row.saturating_add(other.height)
                     && other.place.row < row + self.height
             })
     }

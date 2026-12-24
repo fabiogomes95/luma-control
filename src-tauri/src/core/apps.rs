@@ -90,6 +90,11 @@ fn parse(text: &str) -> Result<Closable> {
     struct Foreground {
         #[serde(rename = "appId", default)]
         app: String,
+        #[serde(rename = "returnValue", default = "answered")]
+        answered: bool,
+    }
+    fn answered() -> bool {
+        true
     }
     let line = |tag: &str| text.lines().find_map(|line| line.strip_prefix(tag));
     let running: Running =
@@ -97,6 +102,9 @@ fn parse(text: &str) -> Result<Closable> {
     // Sem saber o que está na tela, não oferece fechar nada.
     let foreground: Foreground =
         serde_json::from_str(line("F ").ok_or(Error::Format)?).map_err(|_| Error::Format)?;
+    if !foreground.answered {
+        return Err(Error::Format);
+    }
     let available_mb = line("M ").and_then(|v| v.trim().parse().ok()).ok_or(Error::Format)?;
     let installed: HashMap<&str, &str> = text
         .lines()
@@ -138,6 +146,7 @@ mod tests {
     #[test]
     fn sem_resposta_da_tv_nao_oferece_nada() {
         assert!(parse(&TV.replace("F {\"appId\":\"filme.app\",\"returnValue\":true}", "F ")).is_err());
+        assert!(parse(&TV.replace("\"appId\":\"filme.app\",\"returnValue\":true", "\"returnValue\":false")).is_err());
         assert!(parse("R \nF \nM 612\n").is_err());
     }
 }

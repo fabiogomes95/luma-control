@@ -24,11 +24,18 @@ function today() {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
+/** 29 de fevereiro vira 1º de março nos anos comuns, como o widget conta na TV. */
+function inYear(date: string, year: number) {
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return `${year}${date.endsWith('-02-29') && !leap ? '-03-01' : date.slice(4)}`;
+}
+
 function upcoming(item: DateItem) {
   const now = today();
   if (!item.yearly) return item.date;
-  const thisYear = now.slice(0, 4) + item.date.slice(4);
-  return thisYear >= now ? thisYear : String(Number(now.slice(0, 4)) + 1) + item.date.slice(4);
+  const year = Number(now.slice(0, 4));
+  const thisYear = inYear(item.date, year);
+  return thisYear >= now ? thisYear : inYear(item.date, year + 1);
 }
 
 const past = (item: DateItem) => upcoming(item) < today();

@@ -4,6 +4,15 @@ O que mudou em cada versão, da mais nova para a mais antiga. A numeração segu
 
 ## [Não publicado]
 
+### Corrigido
+- A tela Datas não quebra mais com uma data anual em 29 de fevereiro. Nos anos comuns ela conta como 1º de março, igual à TV.
+- Depois de confirmar uma gravação em versão não testada do Luma, o formulário é limpo e o envio de várias imagens continua, em vez de parar na primeira.
+- Remover um fundo confere se a cópia guardada abre de verdade, e uma foto que falha não impede a cópia das outras.
+- Uma imagem editada e salva com o mesmo nome é lida de novo.
+- Imagens soltas com a TV fora do ar esperam a conexão, em vez de se perderem.
+- Liberar RAM não oferece nada quando a TV não diz qual app está na tela.
+- Séries avisa quando o TVmaze não responde, em vez de ficar em "Buscando data".
+
 ## [0.1.0] - 2026-12-23
 
 Primeira versão, só em código-fonte: ainda não há instalador.

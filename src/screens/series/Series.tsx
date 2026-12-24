@@ -16,7 +16,8 @@ const LIMIT = 3;
 
 type Props = { status: Status; refresh: () => Promise<void> };
 
-function describe(episode: Episode | undefined) {
+function describe(episode: Episode | null | undefined) {
+  if (episode === null) return 'TVmaze não respondeu';
   if (!episode) return 'Buscando data';
   if (!episode.date) return episode.ended ? 'Encerrada' : 'Sem data anunciada';
   const part = episode.season && episode.number ? `T${episode.season} E${episode.number} · ` : '';
@@ -29,7 +30,7 @@ export function Series({ status, refresh }: Props) {
   const [text, setText] = useState('');
   const [found, setFound] = useState<FoundShow[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const [episodes, setEpisodes] = useState<Record<number, Episode>>({});
+  const [episodes, setEpisodes] = useState<Record<number, Episode | null>>({});
   const locked = action.busy || status.link !== 'online' || !data;
   const items = data?.items ?? [];
   const ids = items.map((item) => item.id).join();
@@ -39,7 +40,7 @@ export function Series({ status, refresh }: Props) {
     for (const id of ids ? ids.split(',').map(Number) : []) {
       core.nextEpisode(id).then(
         (episode) => { if (active) setEpisodes((known) => ({ ...known, [id]: episode })); },
-        () => undefined,
+        () => { if (active) setEpisodes((known) => ({ ...known, [id]: null })); },
       );
     }
     return () => { active = false; };
@@ -60,7 +61,7 @@ export function Series({ status, refresh }: Props) {
   }
 
   async function add({ id, name }: FoundShow) {
-    if (await save([...items, { id, name: name.slice(0, 32).trim() }], `${name} adicionada.`)) {
+    if (await save([...items, { id, name: [...name].slice(0, 32).join('').trim() }], `${name} adicionada.`)) {
       setFound(null);
       setText('');
     }
