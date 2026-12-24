@@ -36,13 +36,7 @@ Fora da v1, não implementar: serviços da LG e privacidade, botões do controle
 - Gravações na TV são serializadas; nunca duas ao mesmo tempo. Nunca repetir gravação sozinho.
 
 ## Visual
-- Ferramenta de controle: escura, densa, discreta. Sem cara de dashboard genérico de IA.
-- 60% fundo neutro, 30% superfícies e navegação, 10% destaque só em ação primária e estado ativo.
-- Cores só por tokens CSS. Contraste mínimo WCAG AA.
-- Separar por espaço, peso e contraste. Sem card dentro de card, gradiente, sombra pesada ou animação de enfeite.
-- `tabular-nums` em RAM, porcentagens, intervalos, datas e status.
-- Sem emoji. Ícones só `lucide-react`, com o mesmo `strokeWidth`.
-- Toda tela trata carregando, vazio, offline e erro sem o layout pular.
+- Seguir o `DESIGN.md`. Toda tela trata carregando, vazio, offline e erro sem o layout pular.
 
 ## Verificação (rodar antes de dizer que terminou)
 - `cargo check --manifest-path src-tauri/Cargo.toml`
@@ -54,4 +48,7 @@ Fora da v1, não implementar: serviços da LG e privacidade, botões do controle
 - Etapas: 1 Base e Início; 2 Fundos; 3 Widgets, Datas e Séries; 4 Google Agenda; 5 Apps e instalador.
 - Não pular etapa. Cada uma termina com teste do usuário e "ok" explícito.
 - Teste na TV real que grava algo: avisar antes, dizer o que muda e desfazer no fim.
-- Commits sem coautoria de IA.
+
+## Versões
+- O número muda em `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` e `src-tauri/tauri.conf.json`.
+- Ainda não há CI nem instalador (etapa 5).
