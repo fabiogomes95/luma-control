@@ -4,7 +4,13 @@ App para Linux que gerencia a tela inicial do launcher [Luma](https://github.com
 
 Projeto pessoal, sem ligação com a LG nem com o autor do Luma.
 
-## O que já faz
+![Tela inicial do app, com a imagem da TV, a RAM livre e as últimas mudanças](docs/img/inicio.webp)
+
+![Tela de widgets, com a grade da TV](docs/img/widgets.webp)
+
+Prints feitos com uma TV simulada.
+
+## O que faz
 
 - **Início:** conexão, RAM, imagem atual da TV, nome na saudação, liberar RAM e desfazer mudanças.
 - **Fundos:** adicionar imagens com recorte 16:9, ver o quanto têm de preto puro (bom para OLED), remover e controlar o rodízio.
@@ -26,7 +32,7 @@ Projeto pessoal, sem ligação com a LG nem com o autor do Luma.
 
 ## Usar
 
-Precisa de Rust, Node com `pnpm` e das [dependências do Tauri 2](https://v2.tauri.app/start/prerequisites/).
+Ainda não há instalador: o app roda a partir do código. Precisa de Rust, Node com `pnpm` e das [dependências do Tauri 2](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
 pnpm install
@@ -50,6 +56,11 @@ pnpm typecheck && pnpm build
 ```
 
 Os testes usam uma TV de mentira e nunca acessam a real.
+
+## Documentação
+
+- [Design](DESIGN.md)
+- [Versões](CHANGELOG.md)
 
 ## Licença
 
