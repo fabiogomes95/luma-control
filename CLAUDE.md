@@ -51,4 +51,4 @@ Fora da v1, não implementar: serviços da LG e privacidade, botões do controle
 
 ## Versões
 - O número muda em `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` e `src-tauri/tauri.conf.json`.
-- Ainda não há CI nem instalador (etapa 5).
+- O CI (`conferir.yml`) repete a verificação a cada push na `main`. Ainda não há instalador (etapa 5).
