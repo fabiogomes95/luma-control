@@ -1,3 +1,4 @@
+// Janela de diálogo sobre o elemento <dialog> do navegador, que já cuida do foco e do Esc.
 import { useEffect, useRef, type ReactNode } from 'react';
 
 type Props = { title: string; children: ReactNode; onClose: () => void; wide?: boolean };

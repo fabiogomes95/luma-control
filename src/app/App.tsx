@@ -1,3 +1,4 @@
+// Moldura do app: menu, situação da TV e a tela escolhida.
 import { CalendarDays, House, Images, LayoutGrid, Tv } from 'lucide-react';
 import { useState } from 'react';
 import { Icon } from '../components/Icon';

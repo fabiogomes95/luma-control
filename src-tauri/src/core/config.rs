@@ -1,3 +1,4 @@
+//! Preferências locais do app e gravação de arquivos privados.
 use super::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::{

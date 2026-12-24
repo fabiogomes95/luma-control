@@ -1,3 +1,4 @@
+// Últimas mudanças feitas na TV, com o Desfazer de cada uma.
 import { Undo2 } from 'lucide-react';
 import { Icon } from '../../components/Icon';
 import type { HistoryEntry } from '../../lib/core';

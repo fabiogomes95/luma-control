@@ -1,3 +1,4 @@
+// Escolha do intervalo do rodízio de fundos.
 import type { Rotation } from '../lib/core';
 import { formatInterval } from '../lib/format';
 

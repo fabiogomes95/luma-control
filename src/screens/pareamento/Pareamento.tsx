@@ -1,3 +1,4 @@
+// Pareamento com a TV: endereço e PIN.
 import { useState, type FormEvent } from 'react';
 import { asError, core } from '../../lib/core';
 

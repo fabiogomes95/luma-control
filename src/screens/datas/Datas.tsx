@@ -1,3 +1,4 @@
+// Tela das datas que aparecem no widget Próximas datas.
 import { Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Confirm } from '../../components/Confirm';
@@ -19,6 +20,7 @@ const same = (a: DateItem, b: DateItem) => a.name === b.name && a.date === b.dat
 
 function today() {
   const now = new Date();
+  // toISOString usa UTC; o desconto mantém o dia daqui.
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 

@@ -1,3 +1,4 @@
+// Leitura repetida em intervalos.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { asError, type CoreError } from './core';
 

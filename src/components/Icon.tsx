@@ -1,3 +1,4 @@
+// Ícone no tamanho e traço padrão do app.
 import type { LucideIcon } from 'lucide-react';
 
 export function Icon({ of: Shape }: { of: LucideIcon }) {

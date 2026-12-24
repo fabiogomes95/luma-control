@@ -1,3 +1,4 @@
+// Imagem atual da TV. Fora do ar, mantém a última recebida.
 import { useRef, useState } from 'react';
 import { core, type Preview } from '../../lib/core';
 import { usePolling } from '../../lib/usePolling';

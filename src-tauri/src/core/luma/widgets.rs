@@ -1,3 +1,4 @@
+//! Os widgets do Luma e o lugar deles na grade da TV.
 use crate::core::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

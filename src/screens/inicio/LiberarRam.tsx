@@ -1,3 +1,4 @@
+// Fecha apps abertos na TV para liberar memória, depois de mostrar quais.
 import { Eraser } from 'lucide-react';
 import { useState } from 'react';
 import { Dialog } from '../../components/Dialog';

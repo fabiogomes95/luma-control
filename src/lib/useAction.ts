@@ -1,3 +1,4 @@
+// Ação que grava na TV e pode ser desfeita.
 import { useState } from 'react';
 import { core } from './core';
 import { useWriter } from './useWriter';

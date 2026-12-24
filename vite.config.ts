@@ -1,3 +1,4 @@
+// Vite do Tauri. A porta é fixa porque o Tauri a procura no tauri.conf.json.
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 

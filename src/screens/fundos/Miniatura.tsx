@@ -1,3 +1,4 @@
+// Miniatura de um fundo. As já carregadas ficam na memória enquanto o app está aberto.
 import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Icon } from '../../components/Icon';

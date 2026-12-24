@@ -1,3 +1,4 @@
+//! Monta o app: janela única, pastas de dados e os comandos da interface.
 mod commands;
 pub mod core;
 

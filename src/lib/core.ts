@@ -1,3 +1,4 @@
+// Tipos e chamadas do core. É por aqui que a interface fala com o Rust.
 import { invoke } from '@tauri-apps/api/core';
 
 export type Link = 'not_configured' | 'offline' | 'luma_closed' | 'not_paired' | 'online';

@@ -1,3 +1,4 @@
+//! Chamadas HTTP à página do Luma na TV, com limites de tempo e de tamanho.
 use super::Snapshot;
 use crate::core::{Error, Result};
 use reqwest::{RequestBuilder, Response, StatusCode, header};

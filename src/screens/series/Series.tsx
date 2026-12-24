@@ -1,3 +1,4 @@
+// Tela das séries acompanhadas no widget: buscar, ordenar e remover.
 import { ArrowDown, ArrowUp, Plus, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Confirm } from '../../components/Confirm';
@@ -10,6 +11,7 @@ import { formatDate } from '../../lib/format';
 import { useAction } from '../../lib/useAction';
 import { usePolling } from '../../lib/usePolling';
 
+// O Luma aceita três fontes por widget; o core confere o mesmo limite.
 const LIMIT = 3;
 
 type Props = { status: Status; refresh: () => Promise<void> };

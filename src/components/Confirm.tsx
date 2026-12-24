@@ -1,3 +1,4 @@
+// Pergunta de confirmação. O foco começa em Cancelar.
 import { Dialog } from './Dialog';
 
 export type Question = { title: string; text: string; action: string; onAccept: () => void };

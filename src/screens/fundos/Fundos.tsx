@@ -1,3 +1,4 @@
+// Tela dos fundos: enviar, recortar, remover e escolher o rodízio.
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
 import { ImagePlus, Trash2 } from 'lucide-react';
@@ -66,6 +67,7 @@ export function Fundos({ status, refresh }: Props) {
 
   const missing = gallery?.missing_copies ?? 0;
   useEffect(() => {
+    // Sem a cópia local o app não deixa remover um fundo: a TV não devolve a foto.
     if (online && missing > 0 && copy === 'idle') void makeCopies();
   }, [online, missing]);
 
@@ -85,6 +87,7 @@ export function Fundos({ status, refresh }: Props) {
     const paths = queue;
     setQueue([]);
     setTotal(0);
+    // Uma imagem por vez, e para na primeira que falhar.
     for (const [index, path] of paths.entries()) {
       const done = await run(`Enviando ${index + 1} de ${paths.length}. Cada imagem leva alguns segundos.`, index ? `${index + 1} fundos enviados.` : 'Fundo enviado.', async (untested) =>
         core.addBackground(path, centered(await core.openImage(path)), untested));

@@ -1,3 +1,4 @@
+// Resultado da última ação, com o Desfazer.
 import { Undo2 } from 'lucide-react';
 import type { Action } from '../lib/useAction';
 import { Icon } from './Icon';

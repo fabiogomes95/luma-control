@@ -1,3 +1,4 @@
+// Tela inicial: situação da TV, saudação, memória e histórico.
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Confirm } from '../../components/Confirm';

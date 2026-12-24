@@ -1,3 +1,4 @@
+// Aviso em destaque, com ação opcional.
 import { TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';

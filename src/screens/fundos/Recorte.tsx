@@ -1,3 +1,4 @@
+// Recorte 16:9 de uma imagem antes do envio.
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { asError, core, type Crop, type Measured, type Source } from '../../lib/core';

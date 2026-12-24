@@ -1,3 +1,4 @@
+// Pede o token de leitura do Glasshouse, usado para medir a memória da TV.
 import { useState, type FormEvent } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { asError, core } from '../../lib/core';

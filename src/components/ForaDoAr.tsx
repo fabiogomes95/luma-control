@@ -1,3 +1,4 @@
+// Aviso de por que não dá para mudar algo agora: Luma fechado, TV desligada ou erro.
 import type { CoreError, Status } from '../lib/core';
 import { Notice } from './Notice';
 

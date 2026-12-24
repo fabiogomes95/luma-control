@@ -1,3 +1,4 @@
+//! O que o app entende do estado do Luma: versão, rodízio e fundos.
 use super::{TESTED, Widget};
 use crate::core::{Error, Result};
 use serde::{Deserialize, Serialize};

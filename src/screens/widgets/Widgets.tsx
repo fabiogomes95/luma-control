@@ -1,3 +1,4 @@
+// Grade dos widgets da TV: ligar, mover com o mouse ou com as setas.
 import { useState, type DragEvent, type KeyboardEvent } from 'react';
 import { Confirm } from '../../components/Confirm';
 import { ForaDoAr } from '../../components/ForaDoAr';
@@ -45,6 +46,7 @@ export function Widgets({ status, refresh }: Props) {
     const inGrid = widget.place.present;
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', label(widget));
+    // Guarda por qual célula o widget foi pego, para ele não pular sob o cursor.
     setDragged({
       key: keyOf(widget),
       dx: inGrid ? Math.floor(((event.clientX - box.left) / box.width) * widget.width) : 0,

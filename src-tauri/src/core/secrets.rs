@@ -1,3 +1,4 @@
+//! Segredos no chaveiro do sistema. Nunca vão para arquivo.
 use super::{Error, Result};
 use std::{collections::HashMap, sync::Mutex};
 

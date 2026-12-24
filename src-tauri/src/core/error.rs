@@ -1,3 +1,4 @@
+//! Os erros do app, com a mensagem que aparece para quem usa.
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 
 pub type Result<T> = std::result::Result<T, Error>;

@@ -1,3 +1,4 @@
+// Nome usado na saudação da TV.
 import { useEffect, useState, type FormEvent } from 'react';
 
 type Props = { name: string | null; disabled: boolean; onSave: (name: string) => void };

@@ -1,3 +1,4 @@
+// Lista usada nas telas de datas e de séries.
 import type { ReactNode } from 'react';
 import type { Content } from '../lib/core';
 import { Notice } from './Notice';

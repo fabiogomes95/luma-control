@@ -1,3 +1,4 @@
+// Opções do widget de clima.
 import type { Weather } from '../../lib/core';
 
 const STYLES = [['one_line', 'Uma linha'], ['compact', 'Compacto'], ['standard', 'Completo'], ['no_icon', 'Completo sem ícone']] as const;

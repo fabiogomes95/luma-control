@@ -1,3 +1,4 @@
+// Textos de datas, números, intervalos e mudanças do histórico.
 import type { HistoryEntry, Rotation, WidgetId } from './core';
 
 const when = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });

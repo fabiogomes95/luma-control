@@ -1,3 +1,4 @@
+// Gravação na TV com confirmações.
 import { useState } from 'react';
 import type { Question } from '../components/Confirm';
 import { asError } from './core';
